@@ -30,12 +30,20 @@ public class HammerfestGame extends Game {
     /** Ouverture du port de jeu (UPnP sur le bureau), fournie par le lanceur de la plateforme. */
     public final hammerfest.net.PortService ports;
 
+    /** Taille de la fenêtre (Options : fenêtre ×1 / ×2), fournie par le lanceur de la plateforme. */
+    public final WindowControl window;
+
     public HammerfestGame() {
         this(hammerfest.net.PortService.NONE);
     }
 
     public HammerfestGame(hammerfest.net.PortService ports) {
+        this(ports, WindowControl.NONE);
+    }
+
+    public HammerfestGame(hammerfest.net.PortService ports, WindowControl window) {
         this.ports = ports;
+        this.window = window;
     }
     private SaveStore store;
     /** Dossier de save.json fixé par le lanceur (à côté du jar exécutable) ; sinon le dossier de travail. */

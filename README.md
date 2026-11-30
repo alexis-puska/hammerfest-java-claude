@@ -53,6 +53,9 @@ Compile les trois modules et lance les tests. Les modules :
 
 Le dossier de travail est `assets/` : la sauvegarde `assets/save.json` y est créée.
 
+La fenêtre s'ouvre en ×2 (840 × 1088, la résolution des sprites, donc le plus net) si l'écran le permet. Agrandie ou
+en plein écran, l'image suit la taille de la fenêtre. *Options > Affichage* la remet en ×1 ou ×2 sans relancer le jeu.
+
 ### Depuis un IDE
 
 **IntelliJ IDEA**
@@ -235,6 +238,28 @@ image, textes par défaut des champs vidés, éléments affichés à la demande 
 Après une modification de `FreezeNested` qui ne touche que quelques sprites, inutile de tout réexporter :
 `./export-frozen.sh anims 1755 1758 1792` (identifiants des sprites, ici la fraise) ne remplace que ceux-là, puis
 `./gradlew tools:packSprites -Plibs=anims`.
+
+### 4 bis. Sprites en haute résolution
+
+Les clips que le jeu affiche très agrandis sont exportés avec un zoom, pour ne pas être flous. Ils sont listés dans
+[`tools/sprites-hd.txt`](tools/sprites-hd.txt), pour l'instant le seul diamant du niveau parfait, à ×4 :
+
+```bash
+./export-hd.sh                   # build/swf-export/<lib>-hd (après ./export-frozen.sh)
+```
+
+`tools:packSprites` prend ensuite ces images à la place de celles à 100 %. Il s'arrête avec un message si elles
+manquent.
+
+Le jeu s'affiche en ×2 : `anims` (joueurs, ennemis, objets) et les variantes du joueur, vectoriels dans le SWF, sont
+aussi exportés à 200 % (une à deux heures) :
+
+```bash
+./export-x2.sh                   # build/swf-export/anims-x2 et anims-<variante>-x2 (après les étapes 4 et 5)
+```
+
+`tools:packSprites` prend les dossiers `-x2` quand ils existent. Un clip trop grand pour une page d'atlas une fois
+zoomé (la bande de nuages) reste à 100 %. `gfx` (fonds en images bitmap) et `ending` restent à 100 %.
 
 ### 5. Variantes du joueur (Sandy, chapeaux, tenues de foot, collier, sans arme)
 

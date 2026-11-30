@@ -61,6 +61,17 @@ public class SpriteLibrary {
          * redessinés à leur image courante, dessous ({@link Placement#under}) ou dessus.
          */
         public List<List<Placement>> layers;
+        /**
+         * Texels de l'atlas par pixel Flash, null = 1 : clip exporté par FFDec avec un zoom (tools/sprites-hd.txt,
+         * export-hd.sh) parce que le jeu l'affiche très agrandi (diamant du niveau parfait : 200 % × fenêtre ×2).
+         * Le cadre x, y, w, h reste en pixels Flash.
+         */
+        public Float res;
+
+        /** Texels par pixel Flash (1 sans export haute résolution). */
+        public float texelScale() {
+            return res == null || res <= 0 ? 1f : res;
+        }
     }
 
     /** Clip enfant placé avec une matrice affine Flash (x' = a·x + c·y + tx ; y' = b·x + d·y + ty). */

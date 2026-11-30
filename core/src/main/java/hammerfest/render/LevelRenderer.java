@@ -283,6 +283,7 @@ public class LevelRenderer implements Disposable {
             FileHandle f = Gdx.files.internal(base + ext);
             if (f.exists()) {
                 t = new Texture(f);
+                smooth(t);
                 break;
             }
         }
@@ -300,9 +301,18 @@ public class LevelRenderer implements Disposable {
                     out.drawPixel(y, x, in.getPixel(x, y));
             if (src.getTextureData().disposePixmap()) in.dispose();
             Texture t = new Texture(out);
+            smooth(t);
             out.dispose();
             return t;
         });
+    }
+
+    /**
+     * Dalles, colonnes, barre du bas et fonds de secours lissés (Linear) comme les atlas : à ×2, le Nearest par défaut
+     * de libGDX les affichait en blocs de 2 × 2 pixels.
+     */
+    private static void smooth(Texture t) {
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
     @Override

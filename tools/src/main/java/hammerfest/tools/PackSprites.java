@@ -51,6 +51,30 @@ public final class PackSprites {
         deleteRecursively(staging);
         staging.mkdirs();
         File[] dirs = pngDir.listFiles(File::isDirectory);
+        // Export entier zoomé (export-x2.sh : <lib>-x2, propriété hammerfest.libRes) : texels par pixel Flash de
+        // toutes les images ; les découpes en pixels (cutInner, cutLayers) en tiennent compte.
+        float libRes = Float.parseFloat(System.getProperty("hammerfest.libRes", "1"));
+        if (libRes != 1f) {
+            for (SpriteLibrary.Clip c : lib.clips.values()) c.res = libRes;
+            System.out.println("  images à " + libRes + " texels par pixel (" + pngDir.getName() + ")");
+        }
+        // Clips exportés en haute résolution (tools/sprites-hd.txt, export-hd.sh) : images de <lib>-hd
+        java.util.Map<Integer, Float> hd = HdSprites.read(name);
+        File hdDir = new File(pngDir.getParentFile(), name + "-hd");
+        File[] hdDirs = hdDir.listFiles(File::isDirectory);
+        for (var e : hd.entrySet()) {
+            int id = e.getKey();
+            SpriteLibrary.Clip c = lib.clips.get(id);
+            if (c == null) throw new IllegalStateException(name + " : clip HD " + id + " absent de la bibliothèque");
+            if (c.layers != null || CUT_INNER.containsKey(name + "/" + id) || OVERLAY_GLOW.getOrDefault(name, Set.of()).contains(id)) {
+                throw new IllegalStateException(name + " : clip HD " + id + " avec couches, découpe ou lueur (traitements en pixels ×1)");
+            }
+            if (hdDirs == null || !new File(hdDir, dirName(hdDirs, id)).isDirectory()) {
+                throw new IllegalStateException(name + " : images HD du clip " + id + " absentes de " + hdDir
+                        + " : lancer d'abord ./export-hd.sh");
+            }
+            c.res = e.getValue();
+        }
         int copied = 0;
         if (dirs != null) {
             for (File d : dirs) {
@@ -58,6 +82,8 @@ public final class PackSprites {
                 if (parts.length < 2 || !parts[0].equals("DefineSprite")) continue;
                 int id = Integer.parseInt(parts[1]);
                 if (!needed.contains(id)) continue;
+                if (hd.containsKey(id)) d = new File(hdDir, dirName(hdDirs, id));
+                else if (libRes != 1f && tooBig(d)) d = oneX(lib, name, pngDir, d, id);
                 File[] frames = d.listFiles((dd, n) -> n.endsWith(".png"));
                 if (frames == null) continue;
                 for (File f : frames) {
@@ -113,6 +139,10 @@ public final class PackSprites {
         TexturePacker.process(s, staging.getAbsolutePath(), outDir.getAbsolutePath(), name);
         deleteRecursively(staging);
         System.out.println("  atlas écrit : " + new File(outDir, name + ".atlas"));
+        if (!hd.isEmpty() || libRes != 1f) { // résolution des régions notée dans la bibliothèque, en même temps que l'atlas
+            Files.write(new File(args[0]).toPath(), Jsons.write(lib).getBytes(StandardCharsets.UTF_8));
+            System.out.println("  clips haute résolution : " + hd + " -> " + args[0]);
+        }
     }
 
     /**
@@ -143,6 +173,55 @@ public final class PackSprites {
      */
     static final java.util.Map<String, int[]> CUT_INNER = java.util.Map.of("anims/279", new int[]{268});
 
+    /** Côté maximal d'une image dans une page d'atlas (2048 moins les marges du TexturePacker). */
+    static final int MAX_IMAGE_SIZE = 2040;
+
+    /** Les images de ce clip dépassent-elles une page d'atlas ? (lit seulement l'en-tête de la première) */
+    static boolean tooBig(File clipDir) throws java.io.IOException {
+        File[] pngs = clipDir.listFiles((dd, n) -> n.endsWith(".png"));
+        if (pngs == null || pngs.length == 0) return false;
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(pngs[0])) {
+            java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return false;
+            javax.imageio.ImageReader r = readers.next();
+            try {
+                r.setInput(in);
+                return r.getWidth(0) > MAX_IMAGE_SIZE || r.getHeight(0) > MAX_IMAGE_SIZE;
+            } finally {
+                r.dispose();
+            }
+        }
+    }
+
+    /**
+     * Clip trop grand une fois zoomé (bande de nuages hammer_fx_clouds : 2522 px à ×2) : images de l'export à 100 %
+     * (dossier sans « -x2 ») et {@code res} remis à 1 pour ce clip. Refusé pour une couche ou une découpe, dont les
+     * pixels sont croisés avec ceux d'autres clips à la résolution de l'export.
+     */
+    static File oneX(SpriteLibrary lib, String name, File pngDir, File clipDir, int id) {
+        for (SpriteLibrary.Clip c : lib.clips.values()) {
+            if (c.layers == null) continue;
+            for (java.util.List<SpriteLibrary.Placement> l : c.layers) {
+                if (l != null) for (SpriteLibrary.Placement p : l) {
+                    if (p.id == id) throw new IllegalStateException(name + " : couche " + id + " trop grande pour l'atlas à ×" + c.res);
+                }
+            }
+        }
+        for (var e : CUT_INNER.entrySet()) {
+            boolean inner = false;
+            for (int i : e.getValue()) inner |= i == id;
+            if (inner || e.getKey().equals(name + "/" + id)) {
+                throw new IllegalStateException(name + " : clip découpé " + id + " trop grand pour l'atlas zoomé");
+            }
+        }
+        File one = new File(new File(pngDir.getParentFile(), pngDir.getName().replaceFirst("-x2$", "")), clipDir.getName());
+        if (!one.isDirectory()) throw new IllegalStateException(name + " : clip " + id + " trop grand et " + one + " absent");
+        SpriteLibrary.Clip c = lib.clips.get(id);
+        if (c != null) c.res = null;
+        System.out.println("  clip " + id + " trop grand une fois zoomé : gardé à 100 % (" + one + ")");
+        return one;
+    }
+
     static String dirName(File[] dirs, int id) {
         for (File d : dirs) {
             String[] parts = d.getName().split("_");
@@ -156,7 +235,8 @@ public final class PackSprites {
         java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(src), in = javax.imageio.ImageIO.read(innerPng);
         SpriteLibrary.Clip o = lib.clips.get(outerId), c = lib.clips.get(innerId);
         SpriteLibrary.Placement p = o.subs.isEmpty() ? null : o.subs.get(0);
-        int ox = Math.round(c.x + (p == null ? 0 : p.tx) - o.x), oy = Math.round(c.y + (p == null ? 0 : p.ty) - o.y);
+        float res = o.texelScale(); // décalage en pixels Flash → texels de l'export
+        int ox = Math.round((c.x + (p == null ? 0 : p.tx) - o.x) * res), oy = Math.round((c.y + (p == null ? 0 : p.ty) - o.y) * res);
         java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(img.getWidth(), img.getHeight(),
                 java.awt.image.BufferedImage.TYPE_INT_ARGB);
         int cut = 0;
@@ -209,11 +289,13 @@ public final class PackSprites {
                 int count = 0;
                 double det = p.a * p.d - p.b * p.c;
                 if (Math.abs(det) < 1e-6) continue;
+                // texels de l'image → pixels Flash du clip → pixels Flash de la couche → texels de la couche
+                double res = o.texelScale(), layerRes = c.texelScale();
                 for (int y = 0; y < img.getHeight(); y++) {
                     for (int x = 0; x < img.getWidth(); x++) {
-                        double X = o.x + x + 0.5 - p.tx, Y = o.y + y + 0.5 - p.ty;
+                        double X = o.x + (x + 0.5) / res - p.tx, Y = o.y + (y + 0.5) / res - p.ty;
                         double cx = (p.d * X - p.c * Y) / det, cy = (-p.b * X + p.a * Y) / det;
-                        int ix = (int) Math.floor(cx - c.x), iy = (int) Math.floor(cy - c.y);
+                        int ix = (int) Math.floor((cx - c.x) * layerRes), iy = (int) Math.floor((cy - c.y) * layerRes);
                         if (ix < 0 || iy < 0 || ix >= in.getWidth() || iy >= in.getHeight()) continue;
                         int w = in.getRGB(ix, iy), v = img.getRGB(x, y);
                         if ((w >>> 24) == 0) continue;

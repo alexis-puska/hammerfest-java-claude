@@ -140,7 +140,12 @@ tasks.register('packSprites') {
         classpath = sourceSets.main.runtimeClasspath
         mainClass = 'hammerfest.tools.PackSprites'
         maxHeapSize = '2g'
-        args json.absolutePath, new File(swfExport, lib).absolutePath, new File(assetsDir, 'sprites').absolutePath, lib
+        // clips exportés en haute résolution (export-hd.sh) : images de build/swf-export/<lib>-hd
+        systemProperty 'hammerfest.spritesHd', file('sprites-hd.txt').absolutePath
+        // export à 200 % (export-x2.sh) s'il existe : images de build/swf-export/<lib>-x2
+        def x2 = new File(swfExport, "${lib}-x2")
+        if (x2.isDirectory()) systemProperty 'hammerfest.libRes', '2'
+        args json.absolutePath, (x2.isDirectory() ? x2 : new File(swfExport, lib)).absolutePath, new File(assetsDir, 'sprites').absolutePath, lib
       }
     }
     (onlyLibs ? [] : playerVariants).each { v ->
@@ -150,7 +155,9 @@ tasks.register('packSprites') {
         classpath = sourceSets.main.runtimeClasspath
         mainClass = 'hammerfest.tools.PackSprites'
         maxHeapSize = '2g'
-        args json.absolutePath, new File(swfExport, "anims-${v}").absolutePath, new File(assetsDir, 'sprites').absolutePath, v
+        def x2 = new File(swfExport, "anims-${v}-x2") // export à 200 % (export-x2.sh)
+        if (x2.isDirectory()) systemProperty 'hammerfest.libRes', '2'
+        args json.absolutePath, (x2.isDirectory() ? x2 : new File(swfExport, "anims-${v}")).absolutePath, new File(assetsDir, 'sprites').absolutePath, v
       }
     }
   }

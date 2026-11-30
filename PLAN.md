@@ -76,6 +76,20 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - `VariantAlign` : ancrages des variantes recalés sur les images d'Igor ;
    - `PackSprites` : halo « overlay » de la torche retiré (`OVERLAY_GLOW`), lame de la scie retirée de son clip
      (`CUT_INNER`, dessinée à part en rotation) ;
+   - clips très agrandis par le jeu exportés en haute résolution : table `tools/sprites-hd.txt` (« lib id zoom » ;
+     diamant du niveau parfait `hammer_supa_item` = anims 1676 à ×4, scale(200) × fenêtre ×2), `./export-hd.sh`
+     (FFDec `-zoom`, après `export-frozen.sh`) → `build/swf-export/<lib>-hd` ; `PackSprites` (`HdSprites`) prend
+     ces images et écrit `Clip.res` (texels par pixel Flash) dans le JSON, `Sprites` divise les régions par `res`.
+     Seulement pour des clips sans couches, découpe ni lueur ;
+   - export à 200 % d'anims et des variantes du joueur (vectoriels ; fenêtre ×2) : `./export-x2.sh` →
+     `build/swf-export/anims-x2`, `anims-<v>-x2` ; `packSprites` les prend s'ils existent (propriété
+     `hammerfest.libRes=2` : `Clip.res = 2` partout, `cutInner`/`cutLayers` convertissent texels ↔ pixels Flash) ;
+     clip trop grand pour une page de 2048 une fois zoomé (nuages 814/815) gardé à 100 % (`PackSprites.oneX`) ;
+     gfx (fonds bitmap) et ending restent à 100 % ;
+   - atlas à la demande (`Sprites(eager, lazy)`) : anims et gfx chargés au départ, variantes du joueur et ending au
+     premier `has()`/`draw()` (pages PNG décodées dans un fil à part, textures créées dans `Sprites.update()`,
+     libérées après 600 images sans usage) ; `GameView` : variante précédente du joueur pendant le chargement,
+     première image chargée sans attendre (`syncLoad`), têtes de SoccerFest préchargées (`prefetch`) ;
    - couches animées des images figées des ennemis, des objets et des décors de script (`SwfLayout.enemyLayers`, `Clip.layers` ; décors lus dans les niveaux via la propriété `hammerfest.levels`) : clips qui
      jouent seuls à côté de parties fixes (étoiles des ennemis assommés, ailes du tzongre, éclats de la brioche
      dorée…), retirés de l'image à l'assemblage (`PackSprites.cutLayers`) et redessinés à leur image courante ;

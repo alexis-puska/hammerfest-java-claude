@@ -1,0 +1,5 @@
+# Clips exportés en haute résolution : « bibliothèque identifiant zoom ».
+# Pour les clips que le jeu affiche très agrandis (zoom = échelle du jeu × fenêtre ×2) ; les autres restent à 100 %.
+# Après une modification : ./export-hd.sh puis ./gradlew tools:packSprites -Plibs=<bibliothèque>
+# Ne convient qu'aux clips sans couches animées, découpe ni retrait de lueur (PackSprites le vérifie).
+anims 1676 4   # hammer_supa_item : diamant du niveau parfait, scale(200) (Supa.SupaItem) × fenêtre ×2

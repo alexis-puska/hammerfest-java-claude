@@ -21,18 +21,189 @@ import java.util.Map;
 public class Sprites implements Disposable, FrameSource {
 
     private final Map<String, SpriteLibrary> libs = new HashMap<>();
+    /** Atlas chargés (textures sur la carte graphique). */
     private final Map<String, TextureAtlas> atlases = new HashMap<>();
     private final Map<String, TextureAtlas.AtlasRegion[]> regionCache = new HashMap<>();
     private final Affine2 affine = new Affine2();
 
-    public Sprites(String... names) {
-        for (String name : names) {
-            FileHandle json = Gdx.files.internal("sprites/" + name + ".json");
-            FileHandle atlas = Gdx.files.internal("sprites/" + name + ".atlas");
-            if (!json.exists()) continue;
-            libs.put(name, Jsons.read(json.readString("UTF-8"), SpriteLibrary.class));
-            if (atlas.exists()) atlases.put(name, new TextureAtlas(atlas));
+    // ------------------------------------------------------------------ chargement à la demande
+    /**
+     * Bibliothèques dont l'atlas n'est chargé qu'au premier besoin, puis libéré s'il ne sert plus (variantes du
+     * joueur : 54 atlas pour 1 à 4 portées ; ending : fin du jeu). Leur JSON, petit, est lu tout de suite.
+     */
+    private final java.util.Set<String> lazyLibs = new java.util.HashSet<>();
+    /** Chargements en cours : pages PNG décodées dans un fil à part, textures créées sur le fil de rendu ({@link #update}). */
+    private final Map<String, java.util.concurrent.Future<Pending>> loading = new HashMap<>();
+    /** Bibliothèques dont le chargement a échoué : pas de nouvel essai à chaque image. */
+    private final java.util.Set<String> failed = new java.util.HashSet<>();
+    /** Dernière image ({@link #update}) où chaque bibliothèque à la demande a servi. */
+    private final Map<String, long[]> lastUse = new HashMap<>();
+    /** Bibliothèques candidates de chaque nom exporté, dans l'ordre de {@link #LOOKUP_ORDER}. */
+    private final Map<String, String[]> candidates = new HashMap<>();
+    private java.util.concurrent.ExecutorService loader;
+    private long frame;
+    private volatile boolean disposed;
+    /** Images ({@link #update}) sans usage avant de libérer un atlas à la demande (10 s à 60 images/s). */
+    public static final int RELEASE_AFTER_FRAMES = 600;
+    /**
+     * Charge sans attendre (bloquant) l'atlas demandé : première image d'une partie, pour ne pas afficher le clip de
+     * repli du joueur pendant le chargement de sa variante.
+     */
+    public boolean syncLoad;
+
+    /** Pages d'un atlas lues et décodées hors du fil de rendu, en attente de leurs textures. */
+    private static final class Pending {
+        final TextureAtlas.TextureAtlasData data;
+        final com.badlogic.gdx.graphics.Pixmap[] pixmaps;
+
+        Pending(TextureAtlas.TextureAtlasData data, com.badlogic.gdx.graphics.Pixmap[] pixmaps) {
+            this.data = data;
+            this.pixmaps = pixmaps;
         }
+
+        void dispose() {
+            for (com.badlogic.gdx.graphics.Pixmap p : pixmaps) if (p != null) p.dispose();
+        }
+    }
+
+    /** Bibliothèques toutes chargées tout de suite (frigo, quêtes). */
+    public Sprites(String... names) {
+        this(names, new String[0]);
+    }
+
+    /**
+     * @param eager bibliothèques chargées tout de suite et gardées (anims, gfx)
+     * @param lazy  bibliothèques chargées au premier besoin et libérées quand elles ne servent plus
+     */
+    public Sprites(String[] eager, String[] lazy) {
+        for (String name : eager) {
+            if (readLibrary(name) && atlasFile(name).exists()) atlases.put(name, new TextureAtlas(atlasFile(name)));
+        }
+        for (String name : lazy) {
+            if (readLibrary(name) && atlasFile(name).exists()) lazyLibs.add(name);
+        }
+    }
+
+    private boolean readLibrary(String name) {
+        FileHandle json = Gdx.files.internal("sprites/" + name + ".json");
+        if (!json.exists()) return false;
+        libs.put(name, Jsons.read(json.readString("UTF-8"), SpriteLibrary.class));
+        return true;
+    }
+
+    private static FileHandle atlasFile(String name) {
+        return Gdx.files.internal("sprites/" + name + ".atlas");
+    }
+
+    /**
+     * L'atlas de la bibliothèque est-il prêt à dessiner ? Sinon, pour une bibliothèque à la demande, lance son
+     * chargement (ou le fait tout de suite avec {@link #syncLoad}) : l'appelant dessine son repli en attendant.
+     */
+    private boolean ready(String lib) {
+        if (atlases.containsKey(lib)) {
+            long[] use = lastUse.get(lib);
+            if (use != null) use[0] = frame;
+            return true;
+        }
+        if (!lazyLibs.contains(lib) || failed.contains(lib) || disposed) return false;
+        java.util.concurrent.Future<Pending> f = loading.get(lib);
+        if (f == null) {
+            if (loader == null) {
+                loader = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                    Thread t = new Thread(r, "hammerfest-atlas");
+                    t.setDaemon(true);
+                    return t;
+                });
+            }
+            f = loader.submit(() -> decode(lib));
+            loading.put(lib, f);
+        }
+        if (syncLoad) {
+            finish(lib, f);
+            return atlases.containsKey(lib);
+        }
+        return false;
+    }
+
+    /** Fil de chargement : lecture du .atlas et décodage des pages PNG (aucun appel OpenGL). */
+    private Pending decode(String lib) {
+        TextureAtlas.TextureAtlasData data = new TextureAtlas.TextureAtlasData(atlasFile(lib), atlasFile(lib).parent(), false);
+        com.badlogic.gdx.graphics.Pixmap[] pixmaps = new com.badlogic.gdx.graphics.Pixmap[data.getPages().size];
+        Pending p = new Pending(data, pixmaps);
+        try {
+            for (int i = 0; i < pixmaps.length && !disposed; i++) {
+                pixmaps[i] = new com.badlogic.gdx.graphics.Pixmap(data.getPages().get(i).textureFile);
+            }
+        } catch (RuntimeException e) {
+            p.dispose();
+            throw e;
+        }
+        if (disposed) { // Sprites libéré pendant le décodage : rien à garder
+            p.dispose();
+            return null;
+        }
+        return p;
+    }
+
+    /** Fil de rendu : textures des pages décodées puis atlas (attend la fin du décodage si besoin). */
+    private void finish(String lib, java.util.concurrent.Future<Pending> f) {
+        loading.remove(lib);
+        Pending p;
+        try {
+            p = f.get();
+        } catch (Exception e) {
+            failed.add(lib);
+            if (Gdx.app != null) Gdx.app.error("Sprites", "atlas " + lib + " non chargé", e);
+            return;
+        }
+        if (p == null) return; // Sprites libéré
+        com.badlogic.gdx.utils.Array<TextureAtlas.TextureAtlasData.Page> pages = p.data.getPages();
+        for (int i = 0; i < pages.size; i++) {
+            // la texture libère sa Pixmap une fois envoyée à la carte graphique
+            pages.get(i).texture = new com.badlogic.gdx.graphics.Texture(
+                    new com.badlogic.gdx.graphics.glutils.PixmapTextureData(p.pixmaps[i], null, false, true));
+        }
+        TextureAtlas atlas = new TextureAtlas(p.data);
+        atlases.put(lib, atlas);
+        lastUse.put(lib, new long[]{frame});
+    }
+
+    /**
+     * À appeler à chaque image sur le fil de rendu, avant de dessiner : termine au plus un chargement prêt (pour
+     * étaler l'envoi des textures) et libère les atlas à la demande inutilisés depuis {@link #RELEASE_AFTER_FRAMES}
+     * images.
+     */
+    public void update() {
+        frame++;
+        String done = null;
+        for (Map.Entry<String, java.util.concurrent.Future<Pending>> e : loading.entrySet()) {
+            if (e.getValue().isDone()) {
+                done = e.getKey();
+                break;
+            }
+        }
+        if (done != null) finish(done, loading.get(done));
+        java.util.Iterator<Map.Entry<String, long[]>> it = lastUse.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, long[]> e = it.next();
+            if (frame - e.getValue()[0] <= RELEASE_AFTER_FRAMES) continue;
+            TextureAtlas a = atlases.remove(e.getKey());
+            if (a != null) a.dispose();
+            String prefix = e.getKey() + "/";
+            regionCache.keySet().removeIf(k -> k.startsWith(prefix));
+            it.remove();
+        }
+    }
+
+    /** Prépare l'atlas du clip sans le dessiner (variantes de SoccerFest, qui ne durent qu'un instant). */
+    public void prefetch(String linkage) {
+        String lib = libOf(linkage);
+        if (lib != null) ready(lib);
+    }
+
+    /** Bibliothèques dont l'atlas est chargé (mesures, tests). */
+    public java.util.Set<String> loadedLibraries() {
+        return java.util.Collections.unmodifiableSet(atlases.keySet());
     }
 
     /** Décalage vertical du sous-clip "sub" à l'image {@code frame} (1..n) du clip, 0 si aucun. */
@@ -44,10 +215,13 @@ public class Sprites implements Disposable, FrameSource {
         return clip.subs.get(frame - 1).ty;
     }
 
-    /** Le clip est-il exporté et dessinable ? */
+    /**
+     * Le clip est-il exporté et dessinable tout de suite ? Pour un clip d'une bibliothèque à la demande pas encore
+     * chargée : false, et son chargement est lancé (l'appelant dessine son repli quelques images).
+     */
     public boolean has(String linkage) {
         String lib = libOf(linkage);
-        return lib != null && atlases.containsKey(lib);
+        return lib != null && ready(lib);
     }
 
     public boolean available() {
@@ -63,16 +237,26 @@ public class Sprites implements Disposable, FrameSource {
      */
     static final String[] LOOKUP_ORDER = {"gfx", "ending", "anims"};
 
-    /** Bibliothèque contenant le symbole, ou null. */
+    /**
+     * Bibliothèque contenant le symbole, ou null. Exporté par plusieurs, la première de {@link #LOOKUP_ORDER} dont
+     * l'atlas est chargé, sinon la première : « partExplosion » (même clip dans anims et ending) est pris dans anims
+     * tant qu'ending, chargé à la demande, n'est pas là.
+     */
     private String libOf(String linkage) {
-        for (String name : LOOKUP_ORDER) {
-            SpriteLibrary l = libs.get(name);
-            if (l != null && l.symbols.containsKey(linkage)) return name;
-        }
-        for (Map.Entry<String, SpriteLibrary> e : libs.entrySet()) { // variantes du joueur…
-            if (e.getValue().symbols.containsKey(linkage)) return e.getKey();
-        }
-        return null;
+        String[] c = candidates.computeIfAbsent(linkage, k -> {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (String name : LOOKUP_ORDER) {
+                SpriteLibrary l = libs.get(name);
+                if (l != null && l.symbols.containsKey(k)) out.add(name);
+            }
+            for (Map.Entry<String, SpriteLibrary> e : libs.entrySet()) { // variantes du joueur…
+                if (!out.contains(e.getKey()) && e.getValue().symbols.containsKey(k)) out.add(e.getKey());
+            }
+            return out.toArray(new String[0]);
+        });
+        if (c.length == 0) return null;
+        for (String name : c) if (atlases.containsKey(name)) return name;
+        return c[0];
     }
 
     /**
@@ -176,7 +360,7 @@ public class Sprites implements Disposable, FrameSource {
                         float x, float y, float scaleX, float scaleY, float rotationDeg, float worldHeight,
                         float[] subT, int off) {
         String lib = libOf(linkage);
-        if (lib == null || !atlases.containsKey(lib)) return false;
+        if (lib == null || !ready(lib)) return false;
         SpriteLibrary l = libs.get(lib);
         int symbolId = l.symbols.get(linkage);
         SpriteLibrary.Clip clip = l.clips.get(symbolId);
@@ -289,6 +473,16 @@ public class Sprites implements Disposable, FrameSource {
         }
     }
 
+    /**
+     * Hauteur en pixels Flash de l'image d'origine de la région, dont le haut est au cadre du clip (image.y) : le
+     * cadre lui-même à 100 % ; la hauteur du PNG / res en haute résolution, car FFDec arrondit la taille zoomée
+     * (diamant ×4 : 167 texels pour 42 px), et l'offsetY de l'atlas compte depuis le bas de ce PNG.
+     */
+    private static float imageHeight(SpriteLibrary.Clip image, TextureAtlas.AtlasRegion region) {
+        float r = image.texelScale();
+        return r == 1f ? image.h : region.originalHeight / r;
+    }
+
     /** Dessine la région {@code region} du clip {@code image} : matrice clip → entité (a…ty), puis entité → monde. */
     private void emit(SpriteBatch batch, TextureAtlas.AtlasRegion region, SpriteLibrary.Clip image,
                       float a, float b, float c, float d, float tx, float ty,
@@ -299,8 +493,10 @@ public class Sprites implements Disposable, FrameSource {
         //   entité : X' = a·X + c·Y + tx,  Y' = b·X + d·Y + ty
         //   monde :  xw = x + scaleX·X',  yw = y + scaleY·Y',  puis gdx : (xw, H - yw)
         //   rotation Flash (y vers le bas) : xw = x + cos·sx·X' - sin·sy·Y',  yw = y + sin·sx·X' + cos·sy·Y'
-        float ox = image.x + region.offsetX;
-        float oy = image.y + image.h - region.offsetY;
+        // région en texels, à ramener en pixels Flash pour un clip exporté en haute résolution (Clip.res)
+        float r = image.texelScale();
+        float ox = image.x + region.offsetX / r;
+        float oy = image.y + imageHeight(image, region) - region.offsetY / r;
         double rad = Math.toRadians(rotationDeg);
         float cos = (float) Math.cos(rad), sin = (float) Math.sin(rad);
         // Matrice entité → monde Flash : [[cos·sx, -sin·sy], [sin·sx, cos·sy]]
@@ -315,7 +511,7 @@ public class Sprites implements Disposable, FrameSource {
         affine.m10 = -f10;
         affine.m11 = f11;
         affine.m12 = worldHeight - (y + f10 * ox + f11 * oy + f12);
-        batch.draw(region, region.packedWidth, region.packedHeight, affine);
+        batch.draw(region, region.packedWidth / r, region.packedHeight / r, affine);
     }
 
     /**
@@ -332,7 +528,7 @@ public class Sprites implements Disposable, FrameSource {
                             float scaleX, float scaleY, float partRotation, float partSx, float partSy, float partY,
                             float worldHeight) {
         String lib = libOf(linkage);
-        if (lib == null || !atlases.containsKey(lib)) return false;
+        if (lib == null || !ready(lib)) return false;
         SpriteLibrary l = libs.get(lib);
         SpriteLibrary.Placement p = l.parts.get(linkage + "/" + part);
         if (p == null) return false;
@@ -347,8 +543,9 @@ public class Sprites implements Disposable, FrameSource {
             float ca = (float) Math.cos(r), sa = (float) Math.sin(r);
             a = sx * ca; b = sx * sa; c = -sy * sa; d = sy * ca;
         }
-        float ox = image.x + region.offsetX;
-        float oy = image.y + image.h - region.offsetY;
+        float res = image.texelScale();
+        float ox = image.x + region.offsetX / res;
+        float oy = image.y + imageHeight(image, region) - region.offsetY / res;
         a *= partSx; b *= partSx; c *= partSy; d *= partSy;
         float pty = Float.isNaN(partY) ? p.ty : partY;
         float f00 = scaleX * a, f01 = scaleX * c, f02 = scaleX * p.tx;
@@ -359,7 +556,7 @@ public class Sprites implements Disposable, FrameSource {
         affine.m10 = -f10;
         affine.m11 = f11;
         affine.m12 = worldHeight - (y + f10 * ox + f11 * oy + f12);
-        batch.draw(region, region.packedWidth, region.packedHeight, affine);
+        batch.draw(region, region.packedWidth / res, region.packedHeight / res, affine);
         return true;
     }
 
@@ -400,7 +597,7 @@ public class Sprites implements Disposable, FrameSource {
 
     public boolean bounds(String linkage, int animId, float[] out) {
         String lib = libOf(linkage);
-        if (lib == null || !atlases.containsKey(lib)) return false;
+        if (lib == null || !ready(lib)) return false;
         SpriteLibrary l = libs.get(lib);
         int symbolId = l.symbols.get(linkage);
         SpriteLibrary.Clip clip = l.clips.get(symbolId);
@@ -419,12 +616,13 @@ public class Sprites implements Disposable, FrameSource {
             a = p.a; b = p.b; c = p.c; d = p.d; tx = p.tx; ty = p.ty;
         }
         // Partie non vide de l'image (PNG recadré par l'atlas), dans le repère du clip (y vers le bas)
-        float left = image.x + region.offsetX;
-        float bottom = image.y + image.h - region.offsetY;
+        float res = image.texelScale();
+        float left = image.x + region.offsetX / res;
+        float bottom = image.y + imageHeight(image, region) - region.offsetY / res;
         float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
         for (int i = 0; i < 4; i++) {
-            float X = left + ((i & 1) == 0 ? 0 : region.packedWidth);
-            float Y = bottom - ((i & 2) == 0 ? 0 : region.packedHeight);
+            float X = left + ((i & 1) == 0 ? 0 : region.packedWidth / res);
+            float Y = bottom - ((i & 2) == 0 ? 0 : region.packedHeight / res);
             float px = a * X + c * Y + tx, py = b * X + d * Y + ty;
             minX = Math.min(minX, px); maxX = Math.max(maxX, px);
             minY = Math.min(minY, py); maxY = Math.max(maxY, py);
@@ -452,6 +650,26 @@ public class Sprites implements Disposable, FrameSource {
 
     @Override
     public void dispose() {
+        disposed = true;
+        if (loader != null) {
+            loader.shutdown();
+            try { // décodage en cours : il s'arrête à la page suivante (disposed)
+                loader.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        for (java.util.concurrent.Future<Pending> f : loading.values()) { // pages déjà décodées : libérées
+            if (f.isDone()) {
+                try {
+                    Pending p = f.get();
+                    if (p != null) p.dispose();
+                } catch (Exception ignored) {
+                    // chargement échoué : rien à libérer
+                }
+            }
+        }
+        loading.clear();
         for (TextureAtlas a : atlases.values()) a.dispose();
         atlases.clear();
         if (tintShader != null) tintShader.dispose();

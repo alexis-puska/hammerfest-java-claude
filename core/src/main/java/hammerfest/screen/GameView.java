@@ -38,7 +38,10 @@ public final class GameView implements Disposable {
     final SpriteBatch batch = new SpriteBatch();
     /** Second bandeau (sous celui d'origine) : niveau, joueurs, aide. Hauteur en px du document. */
     public static final int BAND_HEIGHT = 24;
-    /** Vue : document 420 × 520 d'origine, prolongé de BAND_HEIGHT vers le bas (y monde de -BAND_HEIGHT à 520). */
+    /**
+     * Vue : document 420 × 520 d'origine, prolongé de BAND_HEIGHT vers le bas (y monde de -BAND_HEIGHT à 520), à
+     * l'échelle de la fenêtre (×2 au lancement : résolution exacte des atlas ; Options : fenêtre ×1 / ×2).
+     */
     final FitViewport viewport = new FitViewport(LevelRenderer.DOC_WIDTH, LevelRenderer.DOC_HEIGHT + BAND_HEIGHT);
     private LevelRenderer levelRenderer = new LevelRenderer();
     /**
@@ -49,6 +52,10 @@ public final class GameView implements Disposable {
     /** Décors du niveau quitté (dernier instantané avant le défilement) : seuls les champs decor* servent. */
     private RenderFrame prevDecors, lastDecors;
     final Sprites sprites;
+    /** Première image dessinée : atlas demandés chargés sans attendre ({@link Sprites#syncLoad}). */
+    private boolean firstFrame = true;
+    /** Dernière variante dessinée de chaque joueur (identifiant d'entité) : repli pendant le chargement d'une autre. */
+    private final java.util.Map<Integer, String> lastPlayerLink = new java.util.HashMap<>();
     private final hammerfest.render.FxPlayer fx;
     private final hammerfest.render.ParticleSystem particles;
     private final java.util.Random rng = new java.util.Random();
@@ -87,7 +94,8 @@ public final class GameView implements Disposable {
     public GameView(HammerfestGame app, GameModes.Mode mode) {
         this.app = app;
         this.mode = mode;
-        this.sprites = new Sprites(spriteLibs());
+        // anims et gfx tout de suite ; variantes du joueur et ending à la demande (playerLinkage, décors de la fin)
+        this.sprites = new Sprites(new String[]{"anims", "gfx"}, lazySpriteLibs());
         this.fx = new hammerfest.render.FxPlayer(sprites);
         this.particles = new hammerfest.render.ParticleSystem(sprites);
         // Particle.onHitGround : goutte d'eau à 10-59 %, retournée au hasard
@@ -386,7 +394,11 @@ public final class GameView implements Disposable {
     public void render(RenderFrame f) {
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        sprites.update(); // atlas à la demande : fin d'un chargement, libération des inutilisés
         if (shownKey == null) return; // niveau pas encore reçu
+        // première image : variantes des joueurs chargées sans attendre (pas de clip de repli au départ)
+        sprites.syncLoad = firstFrame;
+        firstFrame = false;
         sprites.animClock = f.cycle;
         viewport.apply();
         float shakeX = 0, shakeY = 0;
@@ -483,8 +495,12 @@ public final class GameView implements Disposable {
             "igor-lock", "sandy-lock", "head2-lock", "head3-lock", "head4-lock", "head5-lock", "head6-lock",
             "soccer1-crown", "soccer1-lose", "soccer2-crown", "soccer2-lose"};
 
-    private static String[] spriteLibs() {
-        java.util.List<String> libs = new java.util.ArrayList<>(java.util.List.of("anims", "gfx", "ending"));
+    /**
+     * Bibliothèques chargées à la demande : 54 variantes du joueur (8 Mo de texture chacune, 1 à 4 portées) et ending
+     * (fin du jeu) ; avant, toutes étaient chargées au début de la partie (740 Mo de textures).
+     */
+    private static String[] lazySpriteLibs() {
+        java.util.List<String> libs = new java.util.ArrayList<>(java.util.List.of("ending"));
         java.util.Collections.addAll(libs, PLAYER_LIBS);
         for (String v : PLAYER_LIBS) libs.add(v + "-carot");
         return libs.toArray(new String[0]);
@@ -572,6 +588,10 @@ public final class GameView implements Disposable {
         String mood = "";
         if (skin == 3 || skin == 4) { // SoccerFest : couronne du buteur, tête basse contre son camp
             mood = head == 9 || head == 12 ? "-crown" : head == 8 || head == 11 ? "-lose" : "";
+            // ces têtes ne durent qu'un instant après un but : atlas prêts dès le début du match
+            String carot = (extra & RenderFrame.EXTRA_CAROT) != 0 ? "-carot" : "";
+            sprites.prefetch(v + "-crown" + carot);
+            sprites.prefetch(v + "-lose" + carot);
         }
         if (!mood.isEmpty() && sprites.has(v + mood)) v += mood;
         else if (noWeapon && sprites.has(v + "-lock")) v += "-lock";
@@ -590,7 +610,15 @@ public final class GameView implements Disposable {
             String link = f.links[i];
             com.badlogic.gdx.graphics.glutils.ShaderProgram shader = null;
             if (i >= firstPlayer && i < endPlayers) {
-                link = playerLinkage(link, f.extras[i]);
+                String chosen = playerLinkage(link, f.extras[i]);
+                if (chosen.equals(link)) {
+                    // variante voulue en cours de chargement (chapeau changé…) : la précédente en attendant
+                    String prev = lastPlayerLink.get(f.ids[i]);
+                    if (prev != null && sprites.has(prev)) chosen = prev;
+                } else {
+                    lastPlayerLink.put(f.ids[i], chosen);
+                }
+                link = chosen;
                 int weapon = ((f.extras[i] >> 16) & 0xff) - 1;
                 if (weapon != 1) shader = scarf.forWeapon(batch, weapon); // bombe classique : l'écharpe est déjà violette
             }

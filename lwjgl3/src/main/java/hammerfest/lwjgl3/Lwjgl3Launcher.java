@@ -3,7 +3,6 @@ package hammerfest.lwjgl3;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import hammerfest.HammerfestGame;
-import hammerfest.ui.Ui;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -24,18 +23,38 @@ public class Lwjgl3Launcher {
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
             config.setTitle("Hammerfest");
-            config.setWindowedMode((int) Ui.WIDTH, (int) (Ui.WIDTH * (hammerfest.render.LevelRenderer.DOC_HEIGHT
-                    + hammerfest.screen.GameView.BAND_HEIGHT) / hammerfest.render.LevelRenderer.DOC_WIDTH));
+            float scale = windowScale();
+            config.setWindowedMode(Math.round(GAME_WIDTH * scale), Math.round(GAME_HEIGHT * scale));
             config.setResizable(true);
             config.useVsync(true);
             config.setForegroundFPS(60);
             // icône de la fenêtre et de la barre des tâches : Igor (assets/icons)
             config.setWindowIcon(com.badlogic.gdx.Files.FileType.Internal,
                     "icons/igor-128.png", "icons/igor-64.png", "icons/igor-32.png", "icons/igor-16.png");
-            new Lwjgl3Application(new HammerfestGame(new UpnpPortService()), config);
+            new Lwjgl3Application(new HammerfestGame(new UpnpPortService(), new Lwjgl3WindowControl()), config);
         } catch (Throwable e) {
             logCrash(dir, e);
             throw e;
+        }
+    }
+
+    /** Zone de jeu en pixels du document : 420 × (520 + second bandeau). */
+    static final int GAME_WIDTH = hammerfest.render.LevelRenderer.DOC_WIDTH;
+    static final int GAME_HEIGHT = hammerfest.render.LevelRenderer.DOC_HEIGHT + hammerfest.screen.GameView.BAND_HEIGHT;
+    /** Échelle de la fenêtre au lancement : ×2, la résolution exacte des atlas (export-x2.sh), donc le plus net. */
+    static final float WINDOW_SCALE = 2;
+
+    /**
+     * ×2 si la fenêtre tient dans la zone utile de l'écran principal (hors barre des tâches) ; sinon la plus grande
+     * échelle qui tient, au moins ×1.
+     */
+    static float windowScale() {
+        try {
+            Lwjgl3ApplicationConfiguration.getDisplayMode(); // initialise GLFW
+            float fit = Lwjgl3WindowControl.fit(org.lwjgl.glfw.GLFW.glfwGetPrimaryMonitor());
+            return fit <= 0 ? WINDOW_SCALE : Math.max(1, Math.min(WINDOW_SCALE, fit));
+        } catch (Throwable e) {
+            return WINDOW_SCALE;
         }
     }
 

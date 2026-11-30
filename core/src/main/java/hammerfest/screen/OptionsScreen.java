@@ -16,12 +16,15 @@ import hammerfest.save.AudioSettings;
 
 /**
  * Options : volume de la musique et des bruitages, musique coupée (aussi touche M, en jeu et dans les menus), langue des textes du jeu
- * (fr, en, es : messages, objets, quêtes et contrées d'origine). Réglages enregistrés dans save.json.
+ * (fr, en, es : messages, objets, quêtes et contrées d'origine). Réglages enregistrés dans save.json. Taille de la
+ * fenêtre ×1 / ×2 (action immédiate, non enregistrée : le jeu s'ouvre toujours en ×2).
  */
 public class OptionsScreen extends MenuScreen {
 
     static final String[] LANGS = {"fr", "en", "es"};
     static final String[] LANG_NAMES = {"Français", "English", "Español"};
+    /** Tailles de fenêtre proposées : ×1 (taille d'origine) et ×2 (résolution exacte des atlas, le plus net). */
+    static final int WINDOW_SCALES = 2;
 
     private final AudioSettings audio = game.save.audio;
     /** Lecteur de l'écran : bruitage d'essai quand on lâche le curseur. */
@@ -113,6 +116,28 @@ public class OptionsScreen extends MenuScreen {
         Label note = label(Tr.t("Menus et textes du jeu (messages, objets, quêtes, contrées)."), "dim");
         note.setWrap(true);
         panel.add(note).width(560).left().padTop(6).row();
+
+        int maxScale = game.window.maxScale();
+        if (maxScale > 0) {
+            panel.add(label(Tr.t("Affichage"), "heading")).left().padTop(14).padBottom(8).row();
+            Table sizes = new Table();
+            for (int scale = 1; scale <= WINDOW_SCALES; scale++) {
+                final int s = scale;
+                TextButton b = new TextButton(Tr.t("Fenêtre") + " ×" + s, skin, "small");
+                b.setDisabled(s > maxScale); // ne tient pas dans l'écran
+                b.addListener(new ChangeListener() {
+                    @Override
+                    public void changed(ChangeEvent event, Actor actor) {
+                        if (!b.isDisabled()) game.window.setScale(s);
+                    }
+                });
+                sizes.add(b).width(140).height(30).padRight(8);
+            }
+            panel.add(sizes).left().row();
+            Label sizeNote = label(Tr.t("Remet la fenêtre à une taille exacte, même après un plein écran : ×2 est le plus net."), "dim");
+            sizeNote.setWrap(true);
+            panel.add(sizeNote).width(560).left().padTop(6).row();
+        }
 
         panel.add().expandY().row();
         addBackButton(panel);
