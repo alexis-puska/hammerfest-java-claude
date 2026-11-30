@@ -37,6 +37,10 @@ public class Spear extends Bad {
         else if (world.getCase(cx + 1, cy) > 0) frame = 4;
         animId = frame - 1;
         subFrame = 1;
+        // Trigger.moveTo place l'entité à y - 1 (posée au sol pour les collisions) ; sans physique, la pique n'est
+        // jamais recalée et l'original la dessine 1 px trop haut (pique du sol décollée de la dalle, pique du plafond
+        // qui mord dans le bloc), à peine visible à 100 %, 3 à 4 px dans la fenêtre agrandie : dessin seul recalé
+        drawDy = 1;
     }
 
     @Override
