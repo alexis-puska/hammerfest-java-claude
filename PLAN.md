@@ -85,7 +85,9 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
      `build/swf-export/anims-x2`, `anims-<v>-x2` ; `packSprites` les prend s'ils existent (propriété
      `hammerfest.libRes=2` : `Clip.res = 2` partout, `cutInner`/`cutLayers` convertissent texels ↔ pixels Flash) ;
      clip trop grand pour une page de 2048 une fois zoomé (nuages 814/815) gardé à 100 % (`PackSprites.oneX`) ;
-     gfx (fonds bitmap) et ending restent à 100 % ;
+     gfx à 200 % aussi (export FFDec ×2 de `export-gfx.sh` dans `gfx-x2-ffdec`, clips bitmap agrandis par IA :
+     voir étape 8 ; `PackSprites.ONE_X` : fonds `hammer_bg`, obscurité et masques de transition gardés à 100 %) ;
+     ending aussi (`./export-frozen.sh ending` exporte `ending-x2-ffdec`, clips bitmap agrandis par IA) ;
    - atlas à la demande (`Sprites(eager, lazy)`) : anims et gfx chargés au départ, variantes du joueur et ending au
      premier `has()`/`draw()` (pages PNG décodées dans un fil à part, textures créées dans `Sprites.update()`,
      libérées après 600 images sans usage) ; `GameView` : variante précédente du joueur pendant le chargement,
@@ -103,9 +105,30 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - audits des animations (original contre portage) : `node tools/audit/items-audit.js` (objets) et `node tools/audit/decors-audit.js` (décors), arguments dans l'en-tête des scripts.
    - audit des effets visuels (chaque appel `fxMan.*` de l'original contre `game.fx`/`particles`/`explosion`/`shine`/`dust`… du portage) : `node tools/audit/fx-audit.js original_sources/hammerfest-master/class/hammer core/src/main/java/hammerfest/sim build/check/audit-fx.md` (0 absent ; écarts justifiés listés dans le script).
 6. Images de l'écran Commandes : `./tools/ui/pad-images.sh` (ImageMagick) → `assets/ui`.
-7. Barre de vie de Tuberculoz : `./gradlew tools:bossBar` → `assets/images/bossbar/` (socle, tube, liquide, reflets du
+7. Barre de vie de Tuberculoz : `./gradlew tools:bossBar` → `assets/images/bossbar/`, à 3 texels par pixel (socle, tube, liquide, reflets du
    clip `hammer_interf_boss_bar`, dessinés depuis les formes de `gfx.xml` par `ShapeRaster` : FFDec n'exporte que le
    clip assemblé, barre pleine ; aperçu à comparer à l'export dans `build/check/bossbar-preview.png`).
+8. Fonds et dalles ×2 : `./gradlew tools:upscaleGfx` (après `tileSkins`) → `assets/images/hd/` (`UpscaleGfx`). Ces
+   bitmaps JPEG sont à leur taille d'affichage dans le SWF (un export FFDec ×2 ne les rend pas plus nets) : agrandis
+   par IA, waifu2x-ncnn-vulkan **20220728** (licence MIT, github.com/nihui/waifu2x-ncnn-vulkan) dans `.tools/waifu2x/`,
+   modèle cunet, débruitage 2 (`-Pnoise=0..3`), **sur le processeur** (`-g -1`) : sur la carte graphique, Real-ESRGAN
+   a fait planter Windows (pilote de la Quadro, erreur 0x116) ; la version 2025 de waifu2x plante en mode processeur,
+   et les grandes images doivent être traitées d'un bloc (`-t 1000`). Fonds : images du clip `hammer_bg` recadrées
+   sur leur partie visible (`images/hd/bg/<image>.png`, cadres dans `hd.json`, `data.HdImages` ; l'image 14 est
+   vide dans le SWF), chargés à la demande par `LevelRenderer` (un par vue) ; dalles et embouts dans
+   `images/hd/tiles/`, dessinés à demi-taille, chaque dalle agrandie avec son embout collé à droite puis redécoupée
+   (seul, l'embout de 5 px prenait des bords différents) ; colonnes de pierre et barre du bas dans `images/hd/ui/`.
+   Sans `images/hd`, le jeu reprend les images à 100 %.
+   Sprites de gfx : 43 clips contiennent un bitmap (décors de script : statues, portes, lits, puits du premier
+   niveau `hammer_accessories`, prison, Tuberculab…, détectés dans `gfx-frozen.xml`) ; `upscaleGfx` recopie l'export
+   FFDec ×2 dans `build/swf-export/gfx-x2` en y remplaçant ces clips par leurs images à 100 % agrandies par waifu2x,
+   puis `packSprites -Plibs=gfx` les assemble à 2 texels par pixel (25 pages au lieu de 9). De même pour ending
+   (`prison_loop`, porte de l'ascenseur : ≈ 20 min ; 18 pages, chargées à la fin du jeu). Résultats gardés dans
+   `build/upscale/<lib>-ai` : seuls les clips dont l'export à 100 % ou le débruitage change sont recalculés.
+   Ordre complet : `./export-gfx.sh`, `./export-frozen.sh ending`, `tools:tileSkins`, `tools:upscaleGfx`,
+   `tools:bossBar`, `tools:packSprites -Plibs=gfx,ending`.
+   Décor `tuberculab` (gfx 340, laboratoire de la fin) : son image est dessinée sous sa porte animée
+   (`PackSprites.OWN_IMAGE`, `Clip.ownImage`) ; avant, seule la porte s'affichait.
 
 ## Menus
 
@@ -116,7 +139,9 @@ musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.
 choisie aussi sur l'écran titre (`HammerfestGame.setLanguage` : données et quêtes rechargées). Menus du portage traduits
 (`ui.Tr.t("texte français")`, table `data/lang/ui.json` en/es ; `TrTest` vérifie qu'aucun texte ne manque).
 Récapitulatif en fin de partie (objets rangés au frigo, quêtes terminées). Polices : Franklin Gothic Heavy (jeu),
-Verdana du système (menus, parchemins), Satans (en-tête du tutoriel).
+Verdana du système (menus, parchemins), Satans (en-tête du tutoriel) ; celles de la partie (`GameView`) sont générées à
+3 fois leur taille (`Fonts.load(…, oversample)`, échelle par `Fonts.setScale`) pour rester nettes dans la fenêtre
+agrandie.
 
 ## Contrôles
 

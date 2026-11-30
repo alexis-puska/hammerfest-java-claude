@@ -77,8 +77,14 @@ public final class GameView implements Disposable {
         return loadFont(Gdx.files.internal("fonts/hammerfest.ttf"), 16, false);
     }
 
+    /**
+     * Polices du jeu générées à 3 fois leur taille (dessinées en pixels Flash, agrandies avec la fenêtre : floues
+     * sinon) ; leur échelle se change par {@link hammerfest.render.Fonts#setScale}.
+     */
+    static final int FONT_OVERSAMPLE = 3;
+
     static BitmapFont loadFont(com.badlogic.gdx.files.FileHandle ttf, int size, boolean markup) {
-        return hammerfest.render.Fonts.load(ttf, size, markup);
+        return hammerfest.render.Fonts.load(ttf, size, markup, FONT_OVERSAMPLE);
     }
     private final Texture white;
 
@@ -958,7 +964,7 @@ public final class GameView implements Disposable {
 
     /** Texte d'un champ du clip, de x0 à x1, haut à {@code top} (document) ; aligné 0 gauche, 1 droite, 2 centre. */
     private void hudText(String text, float x0, float x1, float top, int align, float scale, Color color) {
-        font.getData().setScale(scale);
+        hammerfest.render.Fonts.setScale(font, scale);
         GlyphLayout l = new GlyphLayout(font, text);
         float x = align == 0 ? x0 + 2 : align == 1 ? x1 - 2 - l.width : (x0 + x1 - l.width) / 2f;
         float y = LevelRenderer.DOC_HEIGHT - top - 2;
@@ -968,7 +974,7 @@ public final class GameView implements Disposable {
         font.setColor(color);
         font.draw(batch, text, x, y);
         font.setColor(Color.WHITE);
-        font.getData().setScale(1f);
+        hammerfest.render.Fonts.setScale(font, 1f);
     }
 
     /** Second bandeau, sous celui d'origine : niveau (et chrono), joueurs, aide. */
@@ -1164,11 +1170,11 @@ public final class GameView implements Disposable {
             fillRect(0, 0, LevelRenderer.DOC_WIDTH, LevelRenderer.GAME_HEIGHT, 0.32f, 0.17f, 0.08f, 0.96f);
         }
         // titre : champ centré de 343 px à x = 40, y = 25, police 14 px
-        font.getData().setScale(14f / 16f); // champ 188 : Franklin Gothic 14 px, centré sur x = 38..382
+        hammerfest.render.Fonts.setScale(font, 14f / 16f); // champ 188 : Franklin Gothic 14 px, centré sur x = 38..382
         GlyphLayout title = new GlyphLayout(font, sectorName(f.currentDim, f.levelId));
         font.setColor(Color.WHITE);
         font.draw(batch, title, 210 - title.width / 2f, LevelRenderer.DOC_HEIGHT - 27);
-        font.getData().setScale(1f);
+        hammerfest.render.Fonts.setScale(font, 1f);
 
         float cx = LevelRenderer.X_OFFSET + Const.GAME_WIDTH * 0.5f;
         int count = f.mapLids == null ? 0 : f.mapLids.length;
@@ -1278,7 +1284,7 @@ public final class GameView implements Disposable {
         int i = (int) frame;
         float t = frame - i;
         float dx = ALERT_X[i] + (ALERT_X[Math.min(i + 1, ALERT_X.length - 1)] - ALERT_X[i]) * t;
-        font.getData().setScale(2f);
+        hammerfest.render.Fonts.setScale(font, 2f);
         GlyphLayout layout = new GlyphLayout(font, alertText);
         float cx = LevelRenderer.X_OFFSET + Const.GAME_WIDTH / 2f + dx;
         float cy = LevelRenderer.DOC_HEIGHT - (Const.GAME_HEIGHT / 2f + 28);
@@ -1286,16 +1292,16 @@ public final class GameView implements Disposable {
         font.draw(batch, alertText, cx - layout.width / 2f + 2, cy + layout.height / 2f - 2);
         font.setColor(Color.WHITE);
         font.draw(batch, alertText, cx - layout.width / 2f, cy + layout.height / 2f);
-        font.getData().setScale(1f);
+        hammerfest.render.Fonts.setScale(font, 1f);
     }
 
     /** Compte à rebours de départ (hammer_interf_starter) et temps du dernier niveau (hammer_interf_time). */
     private void drawTimeAttack(RenderFrame f) {
         if (f.starter > 0) {
             String n = String.valueOf((int) Math.ceil(f.starter / Const.SECOND));
-            font.getData().setScale(3f);
+            hammerfest.render.Fonts.setScale(font, 3f);
             font.draw(batch, n, LevelRenderer.DOC_WIDTH / 2f - 10, LevelRenderer.DOC_HEIGHT / 2f + 20);
-            font.getData().setScale(1f);
+            hammerfest.render.Fonts.setScale(font, 1f);
         }
         if (f.lastLevelTime >= 0 && f.levelCycle < Const.SECOND * 4) {
             font.draw(batch, "+ " + Game.formatTime(f.lastLevelTime), 20, 50);

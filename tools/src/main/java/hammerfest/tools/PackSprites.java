@@ -42,6 +42,10 @@ public final class PackSprites {
                 else missingSub = true;
             }
             if (missingSub) needed.add(e.getKey());
+            if (OWN_IMAGE.getOrDefault(name, Set.of()).contains(e.getKey())) {
+                needed.add(e.getKey());
+                e.getValue().ownImage = true;
+            }
             if (e.getValue().layers != null) {
                 for (java.util.List<SpriteLibrary.Placement> l : e.getValue().layers) if (l != null) for (SpriteLibrary.Placement p : l) needed.add(p.id);
             }
@@ -83,7 +87,7 @@ public final class PackSprites {
                 int id = Integer.parseInt(parts[1]);
                 if (!needed.contains(id)) continue;
                 if (hd.containsKey(id)) d = new File(hdDir, dirName(hdDirs, id));
-                else if (libRes != 1f && tooBig(d)) d = oneX(lib, name, pngDir, d, id);
+                else if (libRes != 1f && (tooBig(d) || ONE_X.getOrDefault(name, Set.of()).contains(id))) d = oneX(lib, name, pngDir, d, id);
                 File[] frames = d.listFiles((dd, n) -> n.endsWith(".png"));
                 if (frames == null) continue;
                 for (File f : frames) {
@@ -139,7 +143,7 @@ public final class PackSprites {
         TexturePacker.process(s, staging.getAbsolutePath(), outDir.getAbsolutePath(), name);
         deleteRecursively(staging);
         System.out.println("  atlas écrit : " + new File(outDir, name + ".atlas"));
-        if (!hd.isEmpty() || libRes != 1f) { // résolution des régions notée dans la bibliothèque, en même temps que l'atlas
+        if (!hd.isEmpty() || libRes != 1f || OWN_IMAGE.containsKey(name)) { // résolution des régions, ownImage : notés dans la bibliothèque, en même temps que l'atlas
             Files.write(new File(args[0]).toPath(), Jsons.write(lib).getBytes(StandardCharsets.UTF_8));
             System.out.println("  clips haute résolution : " + hd + " -> " + args[0]);
         }
@@ -150,6 +154,21 @@ public final class PackSprites {
      * flamme (72), halo = clip 66 (cercles blancs à 10, 15 et 30 %). Le jeu dessine ce halo lui-même.
      */
     static final java.util.Map<String, Set<Integer>> OVERLAY_GLOW = java.util.Map.of("gfx", Set.of(72, 73));
+
+    /**
+     * Clips gardés à 100 % dans un export zoomé (images de l'export sans « -x2 », voir {@link #oneX}) : le ×2 n'y
+     * gagne rien et quadruple leur place. gfx : fonds hammer_bg (764, bitmaps remplacés par images/hd, voir
+     * UpscaleGfx), voile d'obscurité hammer_fx_darkness (306, dégradé flou) et masques de transition modeMaskOut (3)
+     * et modeMaskIn (370, aplats).
+     */
+    /**
+     * Clips dont l'image, et pas seulement le sous-clip « sub », est dessinée ({@code Clip.ownImage}) : gfx 340
+     * tuberculab, laboratoire de la fin du jeu (mur, lampe, bibliothèque) autour de sa porte d'ascenseur animée (339,
+     * boîte opaque sur ses 289 images, qui recouvre celle de l'image fixe).
+     */
+    static final java.util.Map<String, Set<Integer>> OWN_IMAGE = java.util.Map.of("gfx", Set.of(340));
+
+    static final java.util.Map<String, Set<Integer>> ONE_X = java.util.Map.of("gfx", Set.of(764, 306, 3, 370));
 
     /** Retire le halo noir : pixels noirs purs peu opaques (au plus 31 %) rendus transparents. */
     static void removeOverlayGlow(File src, File dest) throws java.io.IOException {
@@ -194,7 +213,7 @@ public final class PackSprites {
     }
 
     /**
-     * Clip trop grand une fois zoomé (bande de nuages hammer_fx_clouds : 2522 px à ×2) : images de l'export à 100 %
+     * Clip trop grand une fois zoomé (bande de nuages hammer_fx_clouds : 2522 px à ×2), ou de {@link #ONE_X} : images de l'export à 100 %
      * (dossier sans « -x2 ») et {@code res} remis à 1 pour ce clip. Refusé pour une couche ou une découpe, dont les
      * pixels sont croisés avec ceux d'autres clips à la résolution de l'export.
      */
@@ -218,7 +237,7 @@ public final class PackSprites {
         if (!one.isDirectory()) throw new IllegalStateException(name + " : clip " + id + " trop grand et " + one + " absent");
         SpriteLibrary.Clip c = lib.clips.get(id);
         if (c != null) c.res = null;
-        System.out.println("  clip " + id + " trop grand une fois zoomé : gardé à 100 % (" + one + ")");
+        System.out.println("  clip " + id + " gardé à 100 % (" + one + ")");
         return one;
     }
 

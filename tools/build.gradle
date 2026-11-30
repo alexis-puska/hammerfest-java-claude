@@ -205,3 +205,23 @@ tasks.register('tileSkins', JavaExec) {
   mainClass = 'hammerfest.tools.TileSkins'
   args new File(swfExport, 'gfx').absolutePath, new File(assetsDir, 'images/tiles').absolutePath
 }
+
+// ./gradlew tools:upscaleGfx  ->  assets/images/hd/ : fonds (clip hammer_bg) et dalles agrandis ×2 par IA (waifu2x,
+// sur le processeur), et build/swf-export/gfx-x2 (sprites de gfx à 200 %, décors bitmap agrandis par IA) ; à lancer
+// après export-gfx.sh et tileSkins, puis packSprites. Bitmaps d'origine à leur taille d'affichage, flous à ×2 sinon.
+// Outil attendu dans .tools/waifu2x (voir PLAN.md) ; -Pnoise=0..3 : débruitage (2 par défaut).
+tasks.register('upscaleGfx', JavaExec) {
+  group = 'hammerfest'
+  description = "Agrandit ×2 par IA les fonds et les dalles (waifu2x) dans assets/images/hd"
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'hammerfest.tools.UpscaleGfx'
+  systemProperty 'hammerfest.noise', (project.findProperty('noise') ?: '2').toString()
+  args new File(swfExport, 'gfx').absolutePath, new File(assetsDir, 'sprites/gfx.json').absolutePath,
+      new File(assetsDir, 'images/tiles').absolutePath, new File(assetsDir, 'images/hd').absolutePath,
+      rootProject.file('.tools/waifu2x').absolutePath, rootProject.file('build/upscale').absolutePath,
+      // sprites de gfx et d'ending : export FFDec à 200 % (export-gfx.sh, export-frozen.sh ending) + clips bitmap
+      // agrandis -> build/swf-export/<lib>-x2, pris ensuite par packSprites
+      *(['gfx', 'ending'].collectMany { lib -> [new File(swfExport, lib).absolutePath,
+          new File(assetsDir, "sprites/${lib}.json").absolutePath, new File(swfExport, "${lib}-frozen.xml").absolutePath,
+          new File(swfExport, "${lib}-x2-ffdec").absolutePath, new File(swfExport, "${lib}-x2").absolutePath] })
+}

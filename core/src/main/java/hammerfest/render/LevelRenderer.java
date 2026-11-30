@@ -7,7 +7,9 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
+import hammerfest.data.HdImages;
 import hammerfest.data.LevelData;
+import hammerfest.json.Jsons;
 import hammerfest.sim.level.TileLayout;
 
 import java.util.HashMap;
@@ -29,6 +31,8 @@ public class LevelRenderer implements Disposable {
     public static final int CASE = 20;
 
     private final Map<String, Texture> textures = new HashMap<>();
+    /** Texels par pixel Flash des textures de {@link #textures} agrandies (images/hd), absentes = 1. */
+    private final Map<Texture, Float> texelScale = new HashMap<>();
     private final Texture white;
 
     private LevelData level;
@@ -97,17 +101,21 @@ public class LevelRenderer implements Disposable {
     /** Colonnes de pierre latérales (View._leftBorder / _rightBorder : font partie de la vue, défilent avec elle). */
     public void renderSides(SpriteBatch batch) {
         if (level == null) return;
-        Texture side = texture("images/colonnes", ".png");
+        Texture side = uiTexture("colonnes");
         if (side != null && !hideBorders) {
-            batch.draw(side, 5 - side.getWidth() / 2f, flipY(0, side.getHeight()));
-            batch.draw(side, GAME_WIDTH + 15 - side.getWidth() / 2f, flipY(0, side.getHeight()));
+            float w = side.getWidth() / res(side), h = side.getHeight() / res(side);
+            batch.draw(side, 5 - w / 2f, flipY(0, h), w, h);
+            batch.draw(side, GAME_WIDTH + 15 - w / 2f, flipY(0, h), w, h);
         }
     }
 
     /** Barre du bas (interface, fixe pendant le défilement). */
     public void renderBottomBar(SpriteBatch batch) {
-        Texture bar = texture("images/bottomBar", ".png");
-        if (bar != null) batch.draw(bar, 0, flipY(GAME_HEIGHT, bar.getHeight()));
+        Texture bar = uiTexture("bottomBar");
+        if (bar != null) {
+            float w = bar.getWidth() / res(bar), h = bar.getHeight() / res(bar);
+            batch.draw(bar, 0, flipY(GAME_HEIGHT, h), w, h);
+        }
     }
 
     /**
@@ -134,6 +142,7 @@ public class LevelRenderer implements Disposable {
             return;
         }
         // View.attachBg : clip hammer_bg à x = xOffset, image skinBg
+        if (drawHdBackground(batch, Math.max(1, level.skinBg))) return;
         if (sprites != null && sprites.has("hammer_bg")
                 && sprites.draw(batch, "hammer_bg", -1, Math.max(1, level.skinBg),
                 mirror ? X_OFFSET + GAME_WIDTH : X_OFFSET, 0, mirror ? -1 : 1, 1, DOC_HEIGHT)) {
@@ -155,10 +164,12 @@ public class LevelRenderer implements Disposable {
         int columnSkin = TileLayout.columnSkin(level.skinTiles);
         for (TileLayout.Block b : blocks) {
             int skin = b.vertical ? columnSkin : tileSkin;
-            Texture tile = texture("images/tiles/tile_" + two(skin), ".png");
-            Texture end = texture("images/tiles/end_" + two(skin), ".png");
-            if (tile == null) tile = texture("images/tiles/tile_01", ".png");
-            if (end == null) end = texture("images/tiles/end_01", ".png");
+            Texture tile = tileTexture("tile_" + two(skin));
+            Texture end = tileTexture("end_" + two(skin));
+            if (tile == null) tile = tileTexture("tile_01");
+            if (end == null) end = tileTexture("end_01");
+            if (tile == null || end == null) continue;
+            float tr = res(tile), er = res(end); // dalles agrandies (images/hd) : dessinées à leur taille Flash
             float x = X_OFFSET + b.x * CASE;
             float y = b.y * CASE;
             float len = b.length * CASE;
@@ -170,16 +181,18 @@ public class LevelRenderer implements Disposable {
             // L'embout (endTile, placé à x = longueur) a son dessin décalé de -5 px dans son clip
             // (export SWF : forme à translateX=-100 twips) : il recouvre les 5 derniers pixels.
             if (!b.vertical) {
-                int w = (int) Math.min(len, tile.getWidth());
-                batch.draw(tile, x, flipY(y, tile.getHeight()), 0, 0, w, tile.getHeight());
-                batch.draw(end, x + len - end.getWidth(), flipY(y, end.getHeight()));
+                float th = tile.getHeight() / tr, ew = end.getWidth() / er, eh = end.getHeight() / er;
+                int w = (int) Math.min(len, tile.getWidth() / tr);
+                batch.draw(tile, x, flipY(y, th), w, th, 0, 0, Math.round(w * tr), tile.getHeight(), false, false);
+                batch.draw(end, x + len - ew, flipY(y, eh), ew, eh);
             } else {
                 // Colonne : la texture de dalle transposée (_rotation=90, _yscale=-100 dans Flash).
                 Texture col = transposed(tile, "col_" + two(skin));
                 Texture colEnd = transposed(end, "colEnd_" + two(skin));
-                int h = (int) Math.min(len, col.getHeight());
-                batch.draw(col, x, flipY(y, h), 0, 0, col.getWidth(), h);
-                batch.draw(colEnd, x, flipY(y + len - colEnd.getHeight(), colEnd.getHeight()));
+                float cw = col.getWidth() / tr, ew = colEnd.getWidth() / er, eh = colEnd.getHeight() / er;
+                int h = (int) Math.min(len, col.getHeight() / tr);
+                batch.draw(col, x, flipY(y, h), cw, h, 0, 0, col.getWidth(), Math.round(h * tr), false, false);
+                batch.draw(colEnd, x, flipY(y + len - eh, eh), ew, eh);
             }
         }
     }
@@ -291,6 +304,85 @@ public class LevelRenderer implements Disposable {
         return t;
     }
 
+    // ------------------------------------------------------------------ images agrandies par IA (tools/UpscaleGfx)
+
+    /** Index des images agrandies (images/hd/hd.json), lu une fois ; null = absentes. */
+    private static HdImages hd;
+    private static boolean hdRead;
+
+    static HdImages hd() {
+        if (!hdRead) {
+            hdRead = true;
+            FileHandle f = Gdx.files.internal("images/hd/hd.json");
+            if (f.exists()) hd = Jsons.read(f.readString("UTF-8"), HdImages.class);
+        }
+        return hd;
+    }
+
+    /** Dalle ou embout : image agrandie (images/hd/tiles) si elle existe, sinon celle à 100 % (images/tiles). */
+    private Texture tileTexture(String name) {
+        HdImages h = hd();
+        if (h != null) {
+            Texture t = texture("images/hd/tiles/" + name, ".png");
+            if (t != null) {
+                texelScale.put(t, h.res);
+                return t;
+            }
+        }
+        return texture("images/tiles/" + name, ".png");
+    }
+
+    /** Image de l'interface : agrandie (images/hd/ui) si elle existe, sinon celle à 100 % (images). */
+    private Texture uiTexture(String name) {
+        HdImages h = hd();
+        if (h != null) {
+            Texture t = texture("images/hd/ui/" + name, ".png");
+            if (t != null) {
+                texelScale.put(t, h.res);
+                return t;
+            }
+        }
+        return texture("images/" + name, ".png");
+    }
+
+    private float res(Texture t) {
+        Float r = texelScale.get(t);
+        return r == null ? 1f : r;
+    }
+
+    /**
+     * Fond agrandi de l'image {@code frame} du clip hammer_bg : partie visible seule (images/hd/bg/&lt;image&gt;.png),
+     * chargée à la demande. Un seul gardé par vue (≈ 3 Mo) : le niveau quitté reste dans l'autre vue
+     * ({@code GameView.prevRenderer}) pendant le défilement.
+     */
+    private Texture hdBg;
+    private int hdBgFrame;
+    private final java.util.Set<Integer> hdBgMissing = new java.util.HashSet<>();
+
+    private boolean drawHdBackground(SpriteBatch batch, int frame) {
+        HdImages h = hd();
+        HdImages.Rect r = h == null ? null : h.backgrounds.get(frame);
+        if (r == null || hdBgMissing.contains(frame)) return false;
+        if (hdBg == null || hdBgFrame != frame) {
+            FileHandle f = Gdx.files.internal("images/hd/bg/" + frame + ".png");
+            if (!f.exists()) {
+                hdBgMissing.add(frame);
+                return false;
+            }
+            if (hdBg != null) {
+                batch.flush(); // l'ancien fond peut encore attendre dans le lot
+                hdBg.dispose();
+            }
+            hdBg = new Texture(f);
+            smooth(hdBg);
+            hdBgFrame = frame;
+        }
+        // Miroir : clip à x = xOffset + largeur, _xscale = -100 (View.attachBg)
+        float x = mirror ? X_OFFSET + GAME_WIDTH - r.x - r.w : X_OFFSET + r.x;
+        batch.draw(hdBg, x, flipY(r.y, r.h), r.w, r.h, 0, 0, hdBg.getWidth(), hdBg.getHeight(), mirror, false);
+        return true;
+    }
+
     private Texture transposed(Texture src, String key) {
         return textures.computeIfAbsent(key, k -> {
             if (!src.getTextureData().isPrepared()) src.getTextureData().prepare();
@@ -303,6 +395,7 @@ public class LevelRenderer implements Disposable {
             Texture t = new Texture(out);
             smooth(t);
             out.dispose();
+            texelScale.put(t, res(src));
             return t;
         });
     }
@@ -319,6 +412,9 @@ public class LevelRenderer implements Disposable {
     public void dispose() {
         for (Texture t : textures.values()) if (t != null) t.dispose();
         textures.clear();
+        texelScale.clear();
+        if (hdBg != null) hdBg.dispose();
+        hdBg = null;
         white.dispose();
     }
 }

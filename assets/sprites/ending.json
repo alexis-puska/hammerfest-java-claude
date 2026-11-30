@@ -19,7 +19,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "39" : {
       "frames" : 24,
@@ -33,7 +35,9 @@
       "removeFrame" : 0,
       "playOnAttach" : true,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "53" : {
       "frames" : 162,
@@ -47,7 +51,9 @@
       "removeFrame" : 0,
       "playOnAttach" : true,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "66" : {
       "frames" : 73,
@@ -61,7 +67,9 @@
       "removeFrame" : 0,
       "playOnAttach" : true,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "86" : {
       "frames" : 85,
@@ -75,7 +83,9 @@
       "removeFrame" : 0,
       "playOnAttach" : true,
       "loopLength" : 78,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "95" : {
       "frames" : 8,
@@ -89,7 +99,9 @@
       "removeFrame" : 0,
       "playOnAttach" : true,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "152" : {
       "frames" : 10,
@@ -103,7 +115,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "156" : {
       "frames" : 12,
@@ -117,7 +131,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "223" : {
       "frames" : 11,
@@ -131,7 +147,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "237" : {
       "frames" : 2,
@@ -145,7 +163,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "290" : {
       "frames" : 744,
@@ -16381,7 +16401,9 @@
             "ty" : -147.2
           }
         ]
-      ]
+      ],
+      "res" : 2.0,
+      "ownImage" : false
     },
     "295" : {
       "frames" : 28,
@@ -16395,7 +16417,9 @@
       "removeFrame" : 0,
       "playOnAttach" : false,
       "loopLength" : 0,
-      "loopStart" : 0
+      "loopStart" : 0,
+      "res" : 2.0,
+      "ownImage" : false
     },
     "297" : {
       "frames" : 228,
@@ -19366,7 +19390,9 @@
             "ty" : -146.7
           }
         ]
-      ]
+      ],
+      "res" : 2.0,
+      "ownImage" : false
     }
   },
   "parts" : { }

@@ -30,6 +30,12 @@ $FFDEC -xml2swf "$XML" "$SWF"
 if [ $# -eq 0 ]; then
   echo "=== export de toutes les images -> $OUT/$LIB ==="
   $FFDEC -format sprite:png -export sprite "$OUT/$LIB" "$SWF" > /dev/null
+  if [ "$LIB" = ending ]; then
+    # export à 200 % : tools:upscaleGfx y remplace les clips bitmap (agrandis par IA) -> $OUT/ending-x2
+    echo "=== export à 200 % -> $OUT/$LIB-x2-ffdec ==="
+    rm -rf "$OUT/$LIB-x2-ffdec"
+    $FFDEC -zoom 2 -format sprite:png -export sprite "$OUT/$LIB-x2-ffdec" "$SWF" > /dev/null
+  fi
 else
   IDS=$(IFS=,; echo "$*")
   TMP="$OUT/$LIB-partiel"

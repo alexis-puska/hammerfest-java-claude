@@ -374,6 +374,10 @@ public class Sprites implements Disposable, FrameSource {
         // Matrice clip → entité (identité si pas de sous-clip)
         float a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
         if (p != null) {
+            if (clip.ownImage) { // décor autour du sous-clip (tuberculab), dessiné dessous
+                TextureAtlas.AtlasRegion own = region(lib, symbolId, Math.min(Math.max(animId, 0), clip.frames - 1));
+                if (own != null) emit(batch, own, clip, 1, 0, 0, 1, 0, 0, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            }
             imageId = p.id;
             image = l.clips.get(p.id);
             frame = p.loop ? loopFrame(image) : subFrame;

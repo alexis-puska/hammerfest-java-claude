@@ -22,6 +22,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - CI GitHub Actions (`.github/workflows/build.yml`, runner Windows) : `build` + `lwjgl3:packageWindows` à chaque PR et push sur `main` ; un push sur `main` remplace les fichiers de la pré-release `latest` (liens « Télécharger » du README).
 - `./gradlew tools:convertData` : régénérer `assets/data/**.json` depuis les XML ; `./gradlew tools:copyAssets` : copier images et sons.
 - `./gradlew tools:packSprites` : atlas de sprites depuis l'export FFDec de `build/swf-export/` (voir PLAN.md, « Commandes sprites »).
+- `./gradlew tools:upscaleGfx` : fonds et dalles agrandis ×2 par IA (waifu2x sur le processeur, jamais sur la carte graphique : plantage de Windows) dans `assets/images/hd/`.
 - JSON : classes de données POJO lues/écrites par Jackson (`hammerfest.json.Jsons`), jamais de JsonValue manuel.
 - Textes du portage : `Tr.t("texte français")` (`hammerfest.ui.Tr`), traductions en/es dans `assets/data/lang/ui.json` (vérifié par `TrTest`).
 

@@ -67,6 +67,11 @@ public class SpriteLibrary {
          * Le cadre x, y, w, h reste en pixels Flash.
          */
         public Float res;
+        /**
+         * Image du clip dessinée sous son sous-clip « sub » (décor autour d'une porte animée : tuberculab) ; sinon,
+         * une image à sous-clip n'est dessinée que par lui (entités : l'image du clip n'est que leur état).
+         */
+        public boolean ownImage;
 
         /** Texels par pixel Flash (1 sans export haute résolution). */
         public float texelScale() {
