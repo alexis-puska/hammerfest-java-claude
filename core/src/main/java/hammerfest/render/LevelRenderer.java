@@ -62,10 +62,11 @@ public class LevelRenderer implements Disposable {
 
     /**
      * Ombre « ombre » du clip tile (forme 439 : noir à 77/255) : sous la dalle, masquée comme elle par maskTile,
-     * de x = 6,3 à la fin de l'embout + 3 (ombre de l'embout endTile, 8 px à x = -5) et de y = 4 à 24.
+     * mesurée sur une capture du jeu d'origine : de x = 6 à la longueur + 3 et de y = 5 à 23 (bande de 3 px à droite
+     * de l'embout et sous la dalle).
      */
     static final Color SHADOW = new Color(0, 0, 0, 77 / 255f);
-    static final float SHADOW_DX = 6, SHADOW_DY = 4, SHADOW_END = 3;
+    static final float SHADOW_DX = 6, SHADOW_DY = 5, SHADOW_END = 3, SHADOW_BOTTOM = 23;
 
     public void setLevel(LevelData level) {
         setLevel(level, level.grid());
@@ -175,14 +176,15 @@ public class LevelRenderer implements Disposable {
             float len = b.length * CASE;
             // ombre sous la dalle (profondeur 3 du clip, sous le skin) ; colonne : clip transposé
             if (shadows) {
-                if (!b.vertical) fill(batch, x + SHADOW_DX, y + SHADOW_DY, len + SHADOW_END - SHADOW_DX, CASE, SHADOW);
-                else fill(batch, x + SHADOW_DY, y + SHADOW_DX, CASE, len + SHADOW_END - SHADOW_DX, SHADOW);
+                float thick = SHADOW_BOTTOM - SHADOW_DY;
+                if (!b.vertical) fill(batch, x + SHADOW_DX, y + SHADOW_DY, len + SHADOW_END - SHADOW_DX, thick, SHADOW);
+                else fill(batch, x + SHADOW_DY, y + SHADOW_DX, thick, len + SHADOW_END - SHADOW_DX, SHADOW);
             }
-            // L'embout (endTile, placé à x = longueur) a son dessin décalé de -5 px dans son clip
-            // (export SWF : forme à translateX=-100 twips) : il recouvre les 5 derniers pixels.
+            // L'embout (end_NN : ses seules colonnes opaques, tools TileSkins) finit au bout de la plateforme ; le corps
+            // s'arrête là où il commence : son biseau laisse voir le fond, pas le corps (capture du jeu d'origine).
             if (!b.vertical) {
                 float th = tile.getHeight() / tr, ew = end.getWidth() / er, eh = end.getHeight() / er;
-                int w = (int) Math.min(len, tile.getWidth() / tr);
+                int w = (int) Math.min(len - ew, tile.getWidth() / tr);
                 batch.draw(tile, x, flipY(y, th), w, th, 0, 0, Math.round(w * tr), tile.getHeight(), false, false);
                 batch.draw(end, x + len - ew, flipY(y, eh), ew, eh);
             } else {
@@ -190,7 +192,7 @@ public class LevelRenderer implements Disposable {
                 Texture col = transposed(tile, "col_" + two(skin));
                 Texture colEnd = transposed(end, "colEnd_" + two(skin));
                 float cw = col.getWidth() / tr, ew = colEnd.getWidth() / er, eh = colEnd.getHeight() / er;
-                int h = (int) Math.min(len, col.getHeight() / tr);
+                int h = (int) Math.min(len - eh, col.getHeight() / tr);
                 batch.draw(col, x, flipY(y, h), cw, h, 0, 0, col.getWidth(), Math.round(h * tr), false, false);
                 batch.draw(colEnd, x, flipY(y + len - eh, eh), ew, eh);
             }

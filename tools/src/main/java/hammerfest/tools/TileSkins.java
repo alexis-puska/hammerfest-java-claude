@@ -9,16 +9,24 @@ import java.io.File;
  * symbole « tile » de gfx : clip « skin » (573, une image par habillage, 63 en tout) et « endTile » (699). Le jeu
  * choisit l'habillage par {@code skin.gotoAndStop("" + id)} : sans étiquette, c'est l'image n° id. Les PNG fournis
  * avec les sources d'origine sautent les images 20, 21, 41 et 42 et sont renumérotés à partir de là (tile_54 =
- * image 58) : on ne s'en sert pas. Cadrage identique aux textures d'origine :
- * dalle 395×20 à (5, 5), embout 5×20 à (7, 5) dans les images exportées (marge de 5 px de FFDec : la forme
- * d'origine occupe y = 0 à 20 ; un cadrage à y = 6 décalait les dalles d'1 px vers le haut avec une ligne vide en
- * bas, d'où des colonnes « décollées » des plateformes).
+ * image 58) : on ne s'en sert pas.
+ *
+ * <p>Cadrage calé sur le dessin de chaque habillage (comparé à une capture du jeu d'origine), car FFDec ne le place
+ * pas toujours au même endroit : la plupart commencent à (5, 5) dans l'image exportée, d'autres (30 à 40, 44 à 54,
+ * 62, 63) à (6, 6), avec leur ligne noire du bas perdue (rétablie ici).</p>
+ * <ul>
+ *   <li>dalle 395×20 à partir de son premier pixel opaque (coin haut gauche de la case) ;</li>
+ *   <li>embout réduit à ses colonnes opaques (4 à 6 px selon l'habillage), sur les mêmes lignes que la dalle et sans
+ *   son ombre (dessinée à part) : LevelRenderer le cale sur le bout de la plateforme et coupe le corps là où il
+ *   commence (son biseau laisse voir le fond, pas le corps).</li>
+ * </ul>
  *
  * <p>Usage : TileSkins &lt;dossier export gfx&gt; &lt;assets/images/tiles&gt;</p>
  */
 public final class TileSkins {
 
     static final int SKIN_CLIP = 573, END_CLIP = 699;
+    static final int TILE_W = 395, TILE_H = 20;
 
     public static void main(String[] args) throws Exception {
         File gfx = new File(args[0]), out = new File(args[1]);
@@ -29,16 +37,72 @@ public final class TileSkins {
             if (!s.exists()) break;
             String nn = String.format("%02d", n);
             File tile = new File(out, "tile_" + nn + ".png"), end = new File(out, "end_" + nn + ".png");
-            {
-                ImageIO.write(crop(ImageIO.read(s), 5, 5, 395, 20), "png", tile);
-                written++;
-            }
+            BufferedImage skin = ImageIO.read(s);
+            int[] box = opaqueBox(skin);
+            BufferedImage t = crop(skin, box[0], box[1], TILE_W, TILE_H);
+            // dessin d'un pixel plus étroit et plus bas que la case (habillages à (6, 6)) : ligne noire du bas
+            // rétablie, dernière colonne prolongée (plateformes de 20 cases)
+            boolean blackBottom = emptyRow(t, TILE_H - 1);
+            if (blackBottom) blackBottom(t);
+            extendRight(t);
+            ImageIO.write(t, "png", tile);
+            written++;
             if (e.exists()) {
-                ImageIO.write(crop(ImageIO.read(e), 7, 5, 5, 20), "png", end);
+                BufferedImage img = ImageIO.read(e);
+                int[] eb = opaqueBox(img);
+                BufferedImage c = crop(img, eb[0], box[1], eb[2] - eb[0] + 1, TILE_H);
+                clearBelow(c, eb[3] - box[1]); // ombre sous l'embout
+                if (blackBottom) blackBottom(c);
+                ImageIO.write(c, "png", end);
                 written++;
             }
         }
         System.out.println("  " + written + " textures de dalles écrites dans " + out);
+    }
+
+    /** {x min, y min, x max, y max} des pixels opaques. */
+    static int[] opaqueBox(BufferedImage img) {
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1;
+        for (int y = 0; y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++)
+                if (img.getRGB(x, y) >>> 24 == 255) {
+                    x0 = Math.min(x0, x);
+                    y0 = Math.min(y0, y);
+                    x1 = Math.max(x1, x);
+                    y1 = Math.max(y1, y);
+                }
+        if (x1 < 0) throw new IllegalStateException("image vide");
+        return new int[]{x0, y0, x1, y1};
+    }
+
+    static boolean emptyRow(BufferedImage img, int y) {
+        for (int x = 0; x < img.getWidth(); x++) if (img.getRGB(x, y) >>> 24 != 0) return false;
+        return true;
+    }
+
+    /** Dernière ligne : noire sous les pixels opaques de l'avant-dernière (contour du bas). */
+    static void blackBottom(BufferedImage img) {
+        int y = img.getHeight() - 1;
+        for (int x = 0; x < img.getWidth(); x++) if (img.getRGB(x, y - 1) >>> 24 == 255) img.setRGB(x, y, 0xFF000000);
+    }
+
+    /** Colonnes vides de droite : copie de la dernière colonne dessinée. */
+    static void extendRight(BufferedImage img) {
+        int last = img.getWidth() - 1;
+        while (last > 0 && emptyColumn(img, last)) last--;
+        for (int x = last + 1; x < img.getWidth(); x++)
+            for (int y = 0; y < img.getHeight(); y++) img.setRGB(x, y, img.getRGB(last, y));
+    }
+
+    static boolean emptyColumn(BufferedImage img, int x) {
+        for (int y = 0; y < img.getHeight(); y++) if (img.getRGB(x, y) >>> 24 != 0) return false;
+        return true;
+    }
+
+    /** Efface les lignes après {@code lastRow}. */
+    static void clearBelow(BufferedImage img, int lastRow) {
+        for (int y = Math.max(0, lastRow + 1); y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++) img.setRGB(x, y, 0);
     }
 
     static BufferedImage crop(BufferedImage img, int x, int y, int w, int h) {

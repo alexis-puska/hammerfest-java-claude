@@ -24,7 +24,7 @@ import java.util.List;
  *   (le haut du clip est transparent), dans {@code images/hd/bg/<image>.png} ;</li>
  *   <li>dalles et embouts : {@code images/tiles/*.png} (écrits par TileSkins) dans {@code images/hd/tiles/}, chaque
  *   dalle agrandie avec son embout collé à droite (plateforme de 20 cases, comme le jeu la dessine) puis redécoupée :
- *   seul, l'embout de 5 px n'a pas assez de contexte et l'IA lui donne des bords différents de la dalle ;</li>
+ *   seul, l'embout de 4 à 6 px n'a pas assez de contexte et l'IA lui donne des bords différents de la dalle ;</li>
  *   <li>images de l'interface dessinées par le niveau ({@link #UI_IMAGES} : colonnes de pierre, barre du bas) dans
  *   {@code images/hd/ui/} ;</li>
  *   <li>sprites de gfx et d'ending (arguments par groupes de 5) : export FFDec à 200 % ({@code <lib>-x2-ffdec},
@@ -223,7 +223,7 @@ public final class UpscaleGfx {
 
     /**
      * Dalle {@code tile_NN} et son embout {@code end_NN} côte à côte ({@code NN.png}) : la dalle entière puis l'embout,
-     * comme une plateforme de sa longueur + 5 px (LevelRenderer : l'embout recouvre les 5 derniers pixels). Dalle sans
+     * comme une plateforme (LevelRenderer : le corps s'arrête où l'embout commence, 4 à 6 px avant le bout). Dalle sans
      * embout : seule. Renvoie le nombre d'assemblages.
      */
     static int joinTiles(File tiles, File out) throws IOException {
