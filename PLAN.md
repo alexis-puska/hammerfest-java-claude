@@ -146,7 +146,10 @@ agrandie.
 ## Contrôles
 
 - Clavier : Igor flèches + Espace/Ctrl (gauche ou droit)/Entrée (bombe), Sandy D/G/R/F + A ; P pause (aussi en ligne,
-  pour les deux joueurs : `Net.PauseMsg`), C carte (aussi en ligne, pour les deux), M musique coupée (caractère tapé, suit AZERTY/QWERTY, sans message), D déguisement (solo), Échap quitter. Les touches ne se règlent pas.
+  pour les deux joueurs : `Net.PauseMsg`), C carte (aussi en ligne, pour les deux), M musique coupée (caractère tapé, suit AZERTY/QWERTY, sans message), D déguisement (solo), F tenue : FPS et « Performances » en haut à droite comme l'original (solo et en ligne ; à deux sur le poste, F est le bas de Sandy), Échap quitter. Les touches ne se règlent pas.
+- Rendu séparé de la simulation : simulation à pas fixe (32 cycles/s), rendu à la fréquence de l'écran (synchronisation
+  verticale, et plafond à la fréquence de l'écran lue au lancement : le pilote peut ignorer la synchronisation), positions interpolées entre les deux derniers cycles (`RenderFrame.interpolate`, `attach` ;
+  en ligne, le personnage prédit est lissé de même).
 - Manettes (`gdx-controllers`, `input/Gamepads`) converties en `InputFrame`. Fixes : croix/stick gauche = déplacement,
   Menu/Options = pause. Réglables (disposition par défaut) : A/Croix = saut, X/Carré = bombe, Y/Triangle = bombe vers
   le haut, B/Rond = carte, RB/R1 = bombe, LB/L1 = bombe vers le haut, LT/L2, RT/R2, clics des sticks et View/Create =

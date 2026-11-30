@@ -866,6 +866,30 @@ public final class GameView implements Disposable {
 
     /** Texte en bas à droite : « Echap : quitter » en solo, message de l'appelant en ligne. */
     public String footer = Tr.t("Echap : quitter");
+
+    /** Touche F tenue : images par seconde en haut à droite (GameMode.getControls : Log.print). */
+    public boolean showFps;
+    private final BitmapFont fpsFont = loadFont(hammerfest.render.Fonts.verdana(), 11, false);
+
+    /**
+     * « N FPS » et « Performances: X% » (Timer.fps, 100 % à partir de 30 images par seconde), en blanc ombré, en
+     * haut à droite de l'écran.
+     */
+    private void drawFps() {
+        if (!showFps) return;
+        int fps = Gdx.graphics.getFramesPerSecond();
+        String[] lines = {fps + " FPS", Tr.t("Performances : ") + Math.min(100, Math.round(100f * fps / 30)) + "%"};
+        float y = LevelRenderer.DOC_HEIGHT - 4;
+        for (String l : lines) {
+            GlyphLayout g = new GlyphLayout(fpsFont, l);
+            float x = LevelRenderer.DOC_WIDTH - 6 - g.width;
+            fpsFont.setColor(0, 0, 0, 0.8f);
+            fpsFont.draw(batch, l, x + 1, y - 1);
+            fpsFont.setColor(Color.WHITE);
+            fpsFont.draw(batch, l, x, y);
+            y -= fpsFont.getLineHeight();
+        }
+    }
     /** Partie en ligne : nom du joueur connecté (affiché à gauche du second bandeau), null hors ligne. */
     public String onlineWith;
 
@@ -894,6 +918,7 @@ public final class GameView implements Disposable {
             else drawPauseHelp(f);
         }
         drawSecondBand(f);
+        drawFps();
     }
 
     /**

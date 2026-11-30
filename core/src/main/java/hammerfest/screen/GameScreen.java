@@ -43,6 +43,8 @@ public class GameScreen extends ScreenAdapter {
     private final GameView view;
     private final HostSession host;
     private RenderFrame frame;
+    /** État du cycle précédent : l'image affichée est interpolée entre lui et {@link #frame}. */
+    private RenderFrame previousFrame;
     private float accumulator;
     private boolean finished;
 
@@ -282,6 +284,7 @@ public class GameScreen extends ScreenAdapter {
                 if (game.script != null) game.script.tickDecors(view.sprites()::playInfo);
                 List<Game.Event> events = game.drainEvents();
                 if (host != null) pendingRemote.addAll(events);
+                previousFrame = frame;
                 frame = capture(events);
                 view.advance(frame, 1);
                 // vibrations : en ligne seul le joueur 1 est sur ce poste ; en local, chacun sa manette
@@ -293,7 +296,12 @@ public class GameScreen extends ScreenAdapter {
             }
             if (game.fl_gameOver) finish();
         }
-        view.render(frame);
+        // F tenue (GameMode.getControls, touche 70) : FPS en haut à droite ; F est le bas de Sandy à deux sur le poste
+        view.showFps = Gdx.input.isKeyPressed(Input.Keys.F) && (game.players().size() == 1 || host != null);
+        // rendu à la fréquence de l'écran : positions interpolées entre les deux derniers cycles (1/32 s)
+        RenderFrame shown = RenderFrame.interpolate(previousFrame, frame, accumulator / STEP);
+        if (shown != frame) RenderFrame.attach(frame, shown);
+        view.render(shown);
     }
 
     /** Instantané pour le client : événements accumulés, grille si elle a changé depuis le dernier envoi. */

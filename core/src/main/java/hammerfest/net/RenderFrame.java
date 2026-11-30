@@ -443,6 +443,61 @@ public class RenderFrame {
         return f;
     }
 
+    /**
+     * Image affichée entre deux états de la simulation : positions des entités interpolées de {@code previous} à
+     * {@code current} ({@code a} de 0 à 1 ; mêmes entités repérées par leur identifiant, pas d'interpolation au-delà
+     * de 60 px : téléportation), défilement entre deux niveaux compris. Le rendu n'est plus limité aux 32 cycles par
+     * seconde de la simulation. Copie superficielle de {@code current} (tableaux xs, ys neufs), ou {@code current}
+     * s'il n'y a pas d'état précédent. Bulles, glaçons et icônes ninja : voir {@link #attach}.
+     */
+    public static RenderFrame interpolate(RenderFrame previous, RenderFrame current, float a) {
+        if (previous == null || previous.ids == null || current == null || current.ids == null) return current;
+        a = Math.max(0f, Math.min(1f, a));
+        java.util.Map<Integer, Integer> before = new java.util.HashMap<>();
+        for (int i = 0; i < previous.ids.length; i++) before.put(previous.ids[i], i);
+        float[] xs = current.xs.clone(), ys = current.ys.clone();
+        for (int i = 0; i < current.ids.length; i++) {
+            Integer j = before.get(current.ids[i]);
+            if (j == null) continue;
+            float dx = current.xs[i] - previous.xs[j], dy = current.ys[i] - previous.ys[j];
+            if (Math.abs(dx) > 60 || Math.abs(dy) > 60) continue; // téléportation : pas d'interpolation
+            xs[i] = previous.xs[j] + dx * a;
+            ys[i] = previous.ys[j] + dy * a;
+        }
+        RenderFrame f = current.copy();
+        f.xs = xs;
+        f.ys = ys;
+        if (previous.scroll >= 0 && current.scroll > previous.scroll) { // défilement entre deux niveaux
+            f.scroll = previous.scroll + (current.scroll - previous.scroll) * a;
+        }
+        return f;
+    }
+
+    /**
+     * Bulles de bouclier, glaçons et icônes ninja de {@code shown} déplacés comme leur entité entre l'état
+     * {@code received} et l'image {@code shown} (après {@link #interpolate}, et la prédiction du client en ligne).
+     */
+    public static void attach(RenderFrame received, RenderFrame shown) {
+        if (shown == received) return;
+        shown.shields = follow(received, shown, received.shields, received.shieldIds, 3);
+        shown.ice = follow(received, shown, received.ice, received.iceIds, 4);
+        shown.ninja = follow(received, shown, received.ninja, received.ninjaIds, 3);
+    }
+
+    /** Copie superficielle (tableaux partagés). */
+    public RenderFrame copy() {
+        RenderFrame f = new RenderFrame();
+        for (java.lang.reflect.Field fd : RenderFrame.class.getFields()) {
+            if (java.lang.reflect.Modifier.isStatic(fd.getModifiers())) continue;
+            try {
+                fd.set(f, fd.get(this));
+            } catch (IllegalAccessException ignored) {
+                // champs publics uniquement
+            }
+        }
+        return f;
+    }
+
     private static int[] ints(List<Integer> l) {
         int[] out = new int[l.size()];
         for (int i = 0; i < out.length; i++) out[i] = l.get(i);

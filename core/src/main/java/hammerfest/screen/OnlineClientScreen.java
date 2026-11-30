@@ -129,11 +129,17 @@ public class OnlineClientScreen extends ScreenAdapter {
             in.tick = tick++;
             in.bits = bits;
             client.send(in);
+            predPrevValid = predictor.valid();
+            if (predPrevValid) {
+                predPrevX = (float) predictor.player().x;
+                predPrevY = (float) predictor.player().y;
+            }
             predictor.step(in.tick, bits);
         }
         if (gamepads.consumePause()) requestPause(false);
         if (gamepads.consumeMap() && view.hasMap()) requestPause(true);
         sinceCurrent += delta;
+        view.showFps = Gdx.input.isKeyPressed(Input.Keys.F); // GameMode.getControls, touche 70
         if (current == null) {
             view.render(new RenderFrame()); // écran noir en attendant le premier instantané
             return;
@@ -156,29 +162,10 @@ public class OnlineClientScreen extends ScreenAdapter {
     /** Positions interpolées entre les deux derniers instantanés (mêmes entités repérées par leur identifiant). */
     private RenderFrame interpolated() {
         if (previous == null || previous.ids == null || current.ids == null) return current;
-        float a = Math.min(1f, sinceCurrent / Math.max(0.01f, interval));
-        Map<Integer, Integer> before = new HashMap<>();
-        for (int i = 0; i < previous.ids.length; i++) before.put(previous.ids[i], i);
-        float[] xs = current.xs.clone(), ys = current.ys.clone();
-        for (int i = 0; i < current.ids.length; i++) {
-            Integer j = before.get(current.ids[i]);
-            if (j == null) continue;
-            float dx = current.xs[i] - previous.xs[j], dy = current.ys[i] - previous.ys[j];
-            if (Math.abs(dx) > 60 || Math.abs(dy) > 60) continue; // téléportation : pas d'interpolation
-            xs[i] = previous.xs[j] + dx * a;
-            ys[i] = previous.ys[j] + dy * a;
-        }
-        RenderFrame f = shallowCopy(current);
-        f.xs = xs;
-        f.ys = ys;
-        if (previous.scroll >= 0 && current.scroll > previous.scroll) { // défilement entre deux niveaux
-            f.scroll = previous.scroll + (current.scroll - previous.scroll) * a;
-        }
+        RenderFrame f = RenderFrame.interpolate(previous, current, sinceCurrent / Math.max(0.01f, interval));
         applyPrediction(f);
         // bulles de bouclier, glaçons et icônes ninja : suivent leur entité interpolée ou prédite
-        f.shields = RenderFrame.follow(current, f, current.shields, current.shieldIds, 3);
-        f.ice = RenderFrame.follow(current, f, current.ice, current.iceIds, 4);
-        f.ninja = RenderFrame.follow(current, f, current.ninja, current.ninjaIds, 3);
+        RenderFrame.attach(current, f);
         f.grid = null;
         f.eventNames = null; // événements déjà traités à la réception
         return f;
@@ -202,6 +189,7 @@ public class OnlineClientScreen extends ScreenAdapter {
             oldY = (float) predictor.player().y;
         }
         predictor.reconcile(f.ackTick, f.predict, PID * hammerfest.sim.MovePredictor.STATE_SIZE);
+        predPrevValid = false; // recalé : l'écart est résorbé par errX, pas par le lissage entre deux cycles
         if (had && predictor.valid()) { // écart de la correction : affiché puis résorbé
             errX += oldX - (float) predictor.player().x;
             errY += oldY - (float) predictor.player().y;
@@ -221,8 +209,15 @@ public class OnlineClientScreen extends ScreenAdapter {
             hammerfest.sim.entity.Player p = predictor.player();
             errX *= 0.85f;
             errY *= 0.85f;
-            f.xs[i] = (float) p.x + errX;
-            f.ys[i] = (float) p.y + errY;
+            // entre deux cycles de la prédiction (1/32 s) : position lissée, le rendu suit la fréquence de l'écran
+            float a = Math.max(0f, Math.min(1f, accumulator / STEP));
+            float px = (float) p.x, py = (float) p.y;
+            if (predPrevValid && Math.abs(px - predPrevX) <= 60 && Math.abs(py - predPrevY) <= 60) {
+                px = predPrevX + (px - predPrevX) * a;
+                py = predPrevY + (py - predPrevY) * a;
+            }
+            f.xs[i] = px + errX;
+            f.ys[i] = py + errY;
             f.xscales = f.xscales.clone();
             f.anims = f.anims.clone();
             f.subs = f.subs.clone();
@@ -237,18 +232,9 @@ public class OnlineClientScreen extends ScreenAdapter {
         }
     }
 
-    private static RenderFrame shallowCopy(RenderFrame c) {
-        RenderFrame f = new RenderFrame();
-        for (java.lang.reflect.Field fd : RenderFrame.class.getFields()) {
-            if (java.lang.reflect.Modifier.isStatic(fd.getModifiers())) continue;
-            try {
-                fd.set(f, fd.get(c));
-            } catch (IllegalAccessException ignored) {
-                // champs publics uniquement
-            }
-        }
-        return f;
-    }
+    /** Position prédite du joueur avant le dernier cycle de prédiction (lissage entre deux cycles). */
+    private float predPrevX, predPrevY;
+    private boolean predPrevValid;
 
     /**
      * Fin de partie décidée par l'hôte : le client range dans son frigo les objets ramassés pendant la partie
