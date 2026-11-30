@@ -167,21 +167,28 @@ public final class GameView implements Disposable {
             lastDecors = f;
             prevDecors = null;
         }
-        for (int i = 0; i < cycles; i++) {
-            if (f.scroll < 0) portalStars(f); // GameMechanics : pas d'étoiles pendant le verrou
-            exitAge = f.exitArrow ? exitAge + 1 : -1;
-            pointerAge = f.pointer != null ? pointerAge + 1 : -1;
-            tickKeyMessage();
-            tickGuuClouds(f);
-            fx.tick();
-            tickPopups();
-            if (alertText != null) alertCycles++; // clips joués seuls à 40 images/s, au rythme de la partie
-            for (PerfectPop p : perfects) p.cycles++;
-            particles.tick((cx, cy) -> RenderFrame.caseAt(grid, cx, cy));
-            aquaBubbles(f);
-        }
+        for (int i = 0; i < cycles; i++) tickVisual(f);
         events(f);
         audio.playMusic(MUSICS[Math.max(0, Math.min(MUSICS.length - 1, f.music))]);
+    }
+
+    /**
+     * Un cycle d'animation de l'affichage seul (effets, particules, points, alertes, flèches, étoiles des portails), sur
+     * l'instantané {@code f}. En ligne, le client l'étale au fil du temps entre deux instantanés de l'hôte (envoyés
+     * tous les 2 cycles) au lieu de jouer 2 cycles d'un coup à leur réception.
+     */
+    public void tickVisual(RenderFrame f) {
+        if (f.scroll < 0) portalStars(f); // GameMechanics : pas d'étoiles pendant le verrou
+        exitAge = f.exitArrow ? exitAge + 1 : -1;
+        pointerAge = f.pointer != null ? pointerAge + 1 : -1;
+        tickKeyMessage();
+        tickGuuClouds(f);
+        fx.tick();
+        tickPopups();
+        if (alertText != null) alertCycles++; // clips joués seuls à 40 images/s, au rythme de la partie
+        for (PerfectPop p : perfects) p.cycles++;
+        particles.tick((cx, cy) -> RenderFrame.caseAt(grid, cx, cy));
+        aquaBubbles(f);
     }
 
     private void events(RenderFrame f) {

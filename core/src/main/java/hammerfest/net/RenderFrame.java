@@ -466,9 +466,17 @@ public class RenderFrame {
         java.util.Map<Integer, Integer> before = new java.util.HashMap<>();
         for (int i = 0; i < previous.ids.length; i++) before.put(previous.ids[i], i);
         float[] xs = current.xs.clone(), ys = current.ys.clone();
+        short[] subs = current.subs != null ? current.subs.clone() : null;
         for (int i = 0; i < current.ids.length; i++) {
             Integer j = before.get(current.ids[i]);
             if (j == null) continue;
+            // image de l'animation : en ligne, l'hôte n'envoie qu'un état sur deux ; les images sautées sont
+            // retrouvées entre les deux (même animation qui avance de quelques images, sans boucle entre les deux)
+            if (subs != null && previous.subs != null && previous.anims != null && j < previous.subs.length
+                    && previous.anims[j] == current.anims[i]) {
+                int from = previous.subs[j], to = current.subs[i];
+                if (to > from && to - from <= 4) subs[i] = (short) (from + Math.round((to - from) * a));
+            }
             float dx = current.xs[i] - previous.xs[j], dy = current.ys[i] - previous.ys[j];
             if (Math.abs(dx) > 60 || Math.abs(dy) > 60) continue; // téléportation : pas d'interpolation
             xs[i] = previous.xs[j] + dx * a;
@@ -477,6 +485,11 @@ public class RenderFrame {
         RenderFrame f = current.copy();
         f.xs = xs;
         f.ys = ys;
+        if (subs != null) f.subs = subs;
+        // horloge des clips qui jouent seuls (étoiles, flammes, portails, fonds) : cycle intermédiaire
+        if (current.cycle > previous.cycle && current.cycle - previous.cycle <= 8) {
+            f.cycle = previous.cycle + Math.round((current.cycle - previous.cycle) * a);
+        }
         if (previous.scroll >= 0 && current.scroll > previous.scroll) { // défilement entre deux niveaux
             f.scroll = previous.scroll + (current.scroll - previous.scroll) * a;
         }

@@ -139,6 +139,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         if (gamepads.consumePause()) requestPause(false);
         if (gamepads.consumeMap() && view.hasMap()) requestPause(true);
         sinceCurrent += delta;
+        tickVisual(delta);
         view.showFps = Gdx.input.isKeyPressed(Input.Keys.F); // GameMode.getControls, touche 70
         if (current == null) {
             view.render(new RenderFrame()); // écran noir en attendant le premier instantané
@@ -156,7 +157,28 @@ public class OnlineClientScreen extends ScreenAdapter {
         predict(f);
         rumble.update(f, gamepads, new int[]{PID}, 1); // toutes les manettes du poste jouent Sandy
         sinceCurrent = 0;
-        view.advance(f, cycles);
+        // effets et particules : avancés au fil du temps (render) et non de 2 cycles d'un coup à la réception
+        view.advance(f, 0);
+        visualPending = Math.min(visualPending + cycles, 8);
+    }
+
+    /** Cycles d'animation de l'affichage reçus mais pas encore joués, et temps accumulé pour les jouer. */
+    private int visualPending;
+    private float visualAcc;
+
+    /**
+     * Joue un cycle d'animation de l'affichage tous les 1/32 s (comme chez l'hôte) ; s'il en reste trop en attente
+     * (instantanés reçus en rafale), ils sont rattrapés pour ne pas prendre de retard.
+     */
+    private void tickVisual(float delta) {
+        if (view.paused || current == null) return;
+        visualAcc += Math.min(delta, 0.25f);
+        while (visualPending > 0 && (visualAcc >= STEP || visualPending > 3)) {
+            view.tickVisual(current);
+            visualPending--;
+            visualAcc = Math.max(0, visualAcc - STEP);
+        }
+        if (visualPending == 0) visualAcc = Math.min(visualAcc, STEP);
     }
 
     /** Positions interpolées entre les deux derniers instantanés (mêmes entités repérées par leur identifiant). */

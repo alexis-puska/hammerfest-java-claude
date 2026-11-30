@@ -224,7 +224,10 @@ agrandie.
 - UPnP (`UpnpPortService`, weupnp) : redirection TCP + UDP avec bail d'1 h renouvelé, supprimée à la fermeture ; l'IP
   externe s'affiche chez l'hôte. Sans UPnP : réseau local, ou port ouvert à la main.
 - Hôte qui fait foi : le client envoie ses touches à chaque cycle, l'hôte un instantané tous les 2 cycles (TCP).
-  Le client interpole et **prédit son personnage** (`sim/MovePredictor` : simulation réduite au niveau, recalée sur
+  Entre deux instantanés, le client interpole les positions, mais aussi l'image des animations et l'horloge des
+  clips qui jouent seuls (`RenderFrame.interpolate` : les images sautées sont retrouvées), et joue les effets et
+  particules au fil du temps, un cycle par 1/32 s (`GameView.tickVisual`, `OnlineClientScreen.tickVisual`).
+  Le client **prédit son personnage** (`sim/MovePredictor` : simulation réduite au niveau, recalée sur
   l'état envoyé par l'hôte au dernier tick de touches reçu, touches suivantes rejouées ; glace et eau comprises).
   Bulles de bouclier, glaçons des ennemis gelés et icônes ninja portent l'identifiant de leur entité
   (`RenderFrame.shieldIds`, `iceIds`, `ninjaIds`) et suivent sa position interpolée ou prédite (`RenderFrame.follow`).

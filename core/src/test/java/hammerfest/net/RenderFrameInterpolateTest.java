@@ -28,6 +28,26 @@ class RenderFrameInterpolateTest {
         assertEquals(14, b.xs[1], 1e-6, "état reçu inchangé");
     }
 
+    /** En ligne, un état sur deux : l'image sautée des animations et l'horloge des clips sont retrouvées. */
+    @Test
+    void animationFramesAndClockBetweenTwoSnapshots() {
+        RenderFrame a = frame(new int[]{1, 2, 3}, new float[]{0, 0, 0}, new float[]{0, 0, 0}, -1);
+        RenderFrame b = frame(new int[]{1, 2, 3}, new float[]{0, 0, 0}, new float[]{0, 0, 0}, -1);
+        a.anims = new short[]{1, 1, 3};
+        a.subs = new short[]{4, 11, 2};
+        a.cycle = 100;
+        b.anims = new short[]{1, 1, 5};
+        b.subs = new short[]{6, 1, 1};
+        b.cycle = 102;
+        RenderFrame f = RenderFrame.interpolate(a, b, 0.5f);
+        assertEquals(5, f.subs[0], "image sautée retrouvée (4, 5, 6)");
+        assertEquals(1, f.subs[1], "boucle repartie : image reçue");
+        assertEquals(1, f.subs[2], "autre animation : image reçue");
+        assertEquals(101, f.cycle, "cycle intermédiaire");
+        assertEquals(6, b.subs[0], "état reçu inchangé");
+        assertEquals(102, b.cycle);
+    }
+
     @Test
     void scrollAndBounds() {
         RenderFrame a = frame(new int[]{}, new float[]{}, new float[]{}, 10);
