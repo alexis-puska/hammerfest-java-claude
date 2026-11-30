@@ -6,6 +6,19 @@ local ; jeu à deux sur le même poste ou en ligne ; clavier et manettes Xbox / 
 
 Le plan, les choix techniques et l'état du portage sont décrits dans [PLAN.md](PLAN.md).
 
+## Télécharger
+
+[![build](https://github.com/alexis-puska/hammerfest-java-claude/actions/workflows/build.yml/badge.svg)](https://github.com/alexis-puska/hammerfest-java-claude/actions/workflows/build.yml)
+
+| Version                                   | Téléchargement                                                                                                         | Utilisation                                         |
+|-------------------------------------------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|
+| **Windows** (sans Java à installer)       | [Hammerfest-windows.zip](https://github.com/alexis-puska/hammerfest-java-claude/releases/download/latest/Hammerfest-windows.zip) | dézipper, puis lancer `Hammerfest/Hammerfest.exe`   |
+| **Jar** (Windows, Linux, macOS ; Java 17+) | [Hammerfest.jar](https://github.com/alexis-puska/hammerfest-java-claude/releases/download/latest/Hammerfest.jar)       | double-clic ou `java -jar Hammerfest.jar`           |
+
+Ces fichiers sont reconstruits automatiquement par GitHub Actions à chaque push sur `main`
+([page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest)). L'exe n'étant pas
+signé, Windows SmartScreen peut afficher un avertissement : *Informations complémentaires > Exécuter quand même*.
+
 ## Prérequis
 
 - **JDK 17** (pas seulement un JRE) : le build impose une chaîne d'outils Java 17 que Gradle doit trouver sur le
@@ -64,6 +77,12 @@ Gradle.
 En partie, la touche **1** passe au niveau suivant (aide aux tests manuels, retirée en fin de portage).
 
 ## Créer la version à distribuer
+
+GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)) le fait à chaque PR et à chaque push sur
+`main` : compilation, tests puis `lwjgl3:packageWindows` sous Windows. Les deux fichiers sont joints au run (onglet
+*Actions*) ; pour un push sur `main`, ils remplacent aussi ceux de la pré-release
+[`latest`](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest) (liens de
+[Télécharger](#télécharger)). En local :
 
 ### Jar exécutable unique (Java 17+ requis chez le joueur)
 

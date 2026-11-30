@@ -43,6 +43,9 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
 - `./gradlew lwjgl3:packageWindows` : application autonome sans Java installé (jpackage + jlink) :
   `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-windows.zip` (zip sans sauvegarde ; la sauvegarde de l'exe,
   `dist/Hammerfest/app/save.json`, est conservée d'une reconstruction à l'autre).
+- CI GitHub Actions (`.github/workflows/build.yml`, runner Windows) : `build` + `lwjgl3:packageWindows` à chaque PR
+  et push sur `main`, fichiers joints au run ; un push sur `main` les publie dans la pré-release glissante `latest`
+  (tag déplacé à chaque fois), cible des liens « Télécharger » du README.
 - `./gradlew tools:convertData` : JSON depuis les XML ; `./gradlew tools:copyAssets` : images (hors dalles) et sons.
 
 ## Chaîne des sprites (FFDec, sur le poste)
