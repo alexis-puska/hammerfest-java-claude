@@ -66,9 +66,10 @@ class ScriptEngineTest {
         Game g = game("<do key=\"3\"><e_score i=\"8\" x=\"3\" y=\"10\"/></do>");
         GameTest.run(g, 3, 0);
         assertEquals(0, g.countList(Const.ITEM), "clé 3 absente");
-        g.pickUp(5003);
+        g.giveKey(3);
         GameTest.run(g, 1, 0);
-        assertEquals(1, g.countList(Const.ITEM), "clé ramassée : déclenché");
+        assertEquals(1, g.countList(Const.ITEM), "clé donnée : déclenché");
+        assertTrue(g.picks().isEmpty(), "une clé n'est pas un objet du frigo");
     }
 
     @Test

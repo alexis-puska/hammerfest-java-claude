@@ -35,6 +35,9 @@ public class SaveData {
     /** Volumes et musique coupée (écran Options, touche M, en jeu et dans les menus). */
     public AudioSettings audio = new AudioSettings();
 
+    /** Tremblements de l'écran (explosions, boss…) ; décochés dans les Options : écran fixe. */
+    public boolean screenShake = true;
+
     /** Réglages des manettes (écran Commandes). */
     public ControlSettings controls = new ControlSettings();
 
@@ -55,6 +58,9 @@ public class SaveData {
         if (lang == null) lang = "fr";
         if (fridge == null) fridge = new TreeMap<>();
         fridge.values().removeIf(q -> q == null || q <= 0);
+        // clé de Gordon (objet 117) rangée par erreur au frigo par d'anciennes versions sous l'id 5012 : une clé n'est
+        // pas un objet (familles 5000+ = clés débloquées par les quêtes, dans unlockedFamilies)
+        fridge.keySet().removeIf(id -> id == null || id >= 5000);
         if (completedQuests == null) completedQuests = new TreeSet<>();
         if (unlockedFamilies == null) unlockedFamilies = new TreeSet<>();
         if (unlockedOptions == null) unlockedOptions = new TreeSet<>();

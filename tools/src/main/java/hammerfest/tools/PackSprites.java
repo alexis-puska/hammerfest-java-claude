@@ -110,7 +110,7 @@ public final class PackSprites {
                             cutInner(f, new File(new File(pngDir, dirName(dirs, cut[0])), "1.png"), lib, id, cut[0], dest);
                             src = dest;
                         }
-                        if (layerList != null) cutLayers(src, pngDir, dirs, lib, id, layerList, dest);
+                        if (layerList != null) cutLayers(src, pngDir, dirs, lib, id, frame, layerList, dest);
                     } else if (OVERLAY_GLOW.getOrDefault(name, Set.of()).contains(id)) {
                         removeOverlayGlow(f, dest);
                     } else {
@@ -143,7 +143,19 @@ public final class PackSprites {
         TexturePacker.process(s, staging.getAbsolutePath(), outDir.getAbsolutePath(), name);
         deleteRecursively(staging);
         System.out.println("  atlas écrit : " + new File(outDir, name + ".atlas"));
-        if (!hd.isEmpty() || libRes != 1f || OWN_IMAGE.containsKey(name)) { // résolution des régions, ownImage : notés dans la bibliothèque, en même temps que l'atlas
+        boolean covered = false; // marques de layoutSprites (cutLayers), retirées de la bibliothèque
+        for (SpriteLibrary.Clip c : lib.clips.values()) {
+            if (c.layers == null) continue;
+            for (java.util.List<SpriteLibrary.Placement> l : c.layers) {
+                if (l == null) continue;
+                for (SpriteLibrary.Placement p : l) {
+                    covered |= p.covered != null;
+                    p.covered = null;
+                }
+            }
+        }
+        if (hiddenLayers > 0) System.out.println("  " + hiddenLayers + " couches cachées sous une partie fixe, laissées dans l'image");
+        if (covered || !hd.isEmpty() || libRes != 1f || OWN_IMAGE.containsKey(name)) { // résolution des régions, ownImage : notés dans la bibliothèque, en même temps que l'atlas
             Files.write(new File(args[0]).toPath(), Jsons.write(lib).getBytes(StandardCharsets.UTF_8));
             System.out.println("  clips haute résolution : " + hd + " -> " + args[0]);
         }
@@ -194,6 +206,14 @@ public final class PackSprites {
 
     /** Côté maximal d'une image dans une page d'atlas (2048 moins les marges du TexturePacker). */
     static final int MAX_IMAGE_SIZE = 2040;
+
+    /**
+     * Part des pixels d'une couche recouverte (Placement.covered) encore visibles dans l'image figée en dessous de
+     * laquelle elle est jugée cachée par la partie fixe du dessus (cutLayers).
+     */
+    static final double HIDDEN_LAYER = 0.15;
+    /** Couches cachées retirées pendant l'assemblage en cours (cutLayers). */
+    static int hiddenLayers;
 
     /** Les images de ce clip dépassent-elles une page d'atlas ? (lit seulement l'en-tête de la première) */
     static boolean tooBig(File clipDir) throws java.io.IOException {
@@ -282,7 +302,7 @@ public final class PackSprites {
      * l'image de la couche qui correspond le mieux (le clip a pu être placé à n'importe quelle image) est projetée par
      * sa matrice et les pixels identiques sont effacés ; le jeu redessine la couche à son image courante.
      */
-    static void cutLayers(File src, File pngDir, File[] dirs, SpriteLibrary lib, int ownerId,
+    static void cutLayers(File src, File pngDir, File[] dirs, SpriteLibrary lib, int ownerId, int frame,
                           java.util.List<SpriteLibrary.Placement> layers, File dest) throws java.io.IOException {
         java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(src);
         SpriteLibrary.Clip o = lib.clips.get(ownerId);
@@ -299,13 +319,13 @@ public final class PackSprites {
             if (c == null) continue;
             File dir = new File(pngDir, dirName(dirs, p.id));
             boolean[][] best = null;
-            int bestCount = 0;
+            int bestCount = 0, maxTotal = 0;
             for (int fr = 1; fr <= c.frames; fr++) {
                 File png = new File(dir, fr + ".png");
                 if (!png.exists()) continue;
                 java.awt.image.BufferedImage in = javax.imageio.ImageIO.read(png);
                 boolean[][] mask = new boolean[img.getHeight()][img.getWidth()];
-                int count = 0;
+                int count = 0, total = 0;
                 double det = p.a * p.d - p.b * p.c;
                 if (Math.abs(det) < 1e-6) continue;
                 // texels de l'image → pixels Flash du clip → pixels Flash de la couche → texels de la couche
@@ -318,15 +338,24 @@ public final class PackSprites {
                         if (ix < 0 || iy < 0 || ix >= in.getWidth() || iy >= in.getHeight()) continue;
                         int w = in.getRGB(ix, iy), v = img.getRGB(x, y);
                         if ((w >>> 24) == 0) continue;
+                        total++;
                         boolean same = close(v, w, (w >>> 24) < 250 || (v >>> 24) < 250 ? 80 : 36);
                         if (same) count++;
                         if (same || (fullErase && !p.under)) mask[y][x] = true;
                     }
                 }
+                maxTotal = Math.max(maxTotal, total);
                 if (count > bestCount) {
                     bestCount = count;
                     best = mask;
                 }
+            }
+            if (Boolean.TRUE.equals(p.covered) && bestCount < HIDDEN_LAYER * maxTotal) {
+                // cachée sous une partie fixe dessinée au-dessus (plante dans le tuyau de Mario, décor arrêté) : elle
+                // reste dans l'image telle quelle et n'est pas redessinée, sinon elle passerait devant
+                o.layers.get(frame - 1).remove(p);
+                hiddenLayers++;
+                continue;
             }
             if (best != null) {
                 for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) erase[y][x] |= best[y][x];

@@ -12,12 +12,14 @@ Le plan, les choix techniques et l'état du portage sont décrits dans [PLAN.md]
 
 | Version                                   | Téléchargement                                                                                                         | Utilisation                                         |
 |-------------------------------------------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|
-| **Windows** (sans Java à installer)       | [Hammerfest-windows.zip](https://github.com/alexis-puska/hammerfest-java-claude/releases/download/latest/Hammerfest-windows.zip) | dézipper, puis lancer `Hammerfest/Hammerfest.exe`   |
+| **Windows** (sans Java à installer)       | `Hammerfest-<version>-windows.zip` sur la [page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest) | dézipper, puis lancer `Hammerfest/Hammerfest.exe`   |
 | **Jar** (Windows, Linux, macOS ; Java 17+) | [Hammerfest.jar](https://github.com/alexis-puska/hammerfest-java-claude/releases/download/latest/Hammerfest.jar)       | double-clic ou `java -jar Hammerfest.jar`           |
 
 Ces fichiers sont reconstruits automatiquement par GitHub Actions à chaque push sur `main`
 ([page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest)). L'exe n'étant pas
 signé, Windows SmartScreen peut afficher un avertissement : *Informations complémentaires > Exécuter quand même*.
+Le numéro de version (`projectVersion` de `gradle.properties`) figure dans le nom du zip, le titre de la version
+GitHub, l'écran titre du jeu et le titre de sa fenêtre.
 
 ## Prérequis
 
@@ -105,7 +107,8 @@ Produit `dist/Hammerfest.jar` (jeu et ressources dans un seul fichier) : double-
 Utilise `jpackage` et `jlink` du JDK 17 (aucun autre outil : pas de WiX, ce n'est pas un installateur). Produit :
 
 - `dist/Hammerfest/Hammerfest.exe` : le jeu, avec un Java réduit embarqué dans `dist/Hammerfest/runtime/` ;
-- `dist/Hammerfest-windows.zip` : le même dossier zippé, à envoyer tel quel (le joueur dézippe et lance l'exe).
+- `dist/Hammerfest-<version>-windows.zip` : le même dossier zippé, à envoyer tel quel (le joueur dézippe et lance
+  l'exe) ; les zips des versions précédentes sont retirés de `dist/`.
 
 La sauvegarde de l'exe est `dist/Hammerfest/app/save.json` ; elle est conservée quand on reconstruit, et le zip
 n'en contient pas.

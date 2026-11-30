@@ -294,6 +294,26 @@ public class Sprites implements Disposable, FrameSource {
         return clip.frames;
     }
 
+    @Override
+    public boolean clipSize(String linkage, int animId, int subFrame, double subSx, double subSy, double subRot,
+                            double[] out) {
+        String lib = libOf(linkage);
+        return lib != null && libs.get(lib).clipSize(linkage, animId, subFrame, subSx, subSy, subRot, out);
+    }
+
+    @Override
+    public int enterFrame(String linkage, int animId, int frame) {
+        String lib = libOf(linkage);
+        if (lib == null) return frame;
+        SpriteLibrary l = libs.get(lib);
+        SpriteLibrary.Clip clip = l.symbol(linkage);
+        if (animId < 0 || animId >= clip.subs.size() || clip.subs.get(animId) == null || clip.subs.get(animId).loop) return frame;
+        SpriteLibrary.Clip sub = l.clips.get(clip.subs.get(animId).id);
+        // image de saut (gotoAndPlay dans son script) : jamais affichée, la lecture reprend à loopStart
+        if (sub == null || sub.loopLength <= 0 || frame != sub.loopLength + 1) return frame;
+        return Math.max(1, Math.min(sub.loopStart, sub.loopLength));
+    }
+
     /**
      * Dessine l'image {@code subFrame} (1..n) de l'état {@code animId} du clip {@code linkage}, à la position
      * Flash (x, y) (y vers le bas) dans un monde de hauteur {@code worldHeight}.
@@ -368,6 +388,14 @@ public class Sprites implements Disposable, FrameSource {
         // gotoAndStop au-delà de la dernière image : Flash reste sur la dernière (scie : un seul état)
         if (animId >= clip.subs.size() && !clip.subs.isEmpty()) animId = clip.subs.size() - 1;
         SpriteLibrary.Placement p = animId >= 0 && animId < clip.subs.size() ? clip.subs.get(animId) : null;
+        // Effet joué image par image (animId < 0) dont le dessin est porté par l'enfant « sub » (flèche d'entrée
+        // hammer_fx_enter) : les images du parent ne sont pas assemblées, on dessine le sous-clip placé à cette image
+        boolean playedSub = false;
+        if (animId < 0 && !clip.subs.isEmpty() && subFrame >= 1 && subFrame <= clip.subs.size()
+                && region(lib, symbolId, Math.min(subFrame, clip.frames) - 1) == null) {
+            p = clip.subs.get(subFrame - 1);
+            playedSub = p != null;
+        }
         int imageId;
         int frame;
         SpriteLibrary.Clip image;
@@ -380,7 +408,7 @@ public class Sprites implements Disposable, FrameSource {
             }
             imageId = p.id;
             image = l.clips.get(p.id);
-            frame = p.loop ? loopFrame(image) : subFrame;
+            frame = p.loop ? loopFrame(image) : playedSub ? 1 : subFrame;
             a = p.a; b = p.b; c = p.c; d = p.d; tx = p.tx; ty = p.ty;
             if (subT != null) {
                 double r = Math.toRadians(subT[off + 4]);
@@ -468,7 +496,16 @@ public class Sprites implements Disposable, FrameSource {
                 if (tintShader.forTint(batch, (100 << 24) | p.tintRgb) == null) before = null;
                 batch.setColor(color.r, color.g, color.b, color.a * (p.tintAlpha == null ? 1 : p.tintAlpha));
             }
-            emit(batch, r, lc, a * p.a + c * p.b, b * p.a + d * p.b, a * p.c + c * p.d, b * p.c + d * p.d,
+            float pa = p.a, pb = p.b, pc = p.c, pd = p.d;
+            if (lc.spin != null) { // rotation faite par le script du clip à chaque image (yeux en spirale)
+                double t = Math.toRadians(lc.spin * hammerfest.sim.Const.clipAge(animClock));
+                float cos = (float) Math.cos(t), sin = (float) Math.sin(t);
+                pa = p.a * cos + p.c * sin;
+                pb = p.b * cos + p.d * sin;
+                pc = p.c * cos - p.a * sin;
+                pd = p.d * cos - p.b * sin;
+            }
+            emit(batch, r, lc, a * pa + c * pb, b * pa + d * pb, a * pc + c * pd, b * pc + d * pd,
                     a * p.tx + c * p.ty + tx, b * p.tx + d * p.ty + ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
             if (color != null) {
                 if (before != null) batch.setShader(before);
@@ -571,13 +608,28 @@ public class Sprites implements Disposable, FrameSource {
         return clipFrame(libs.get(lib).symbol(linkage), age);
     }
 
+    /** Clip exporté sous ce nom (boucles, arrêts, retrait), null s'il est inconnu ou pas encore chargé. */
+    public SpriteLibrary.Clip symbolClip(String linkage) {
+        String lib = libOf(linkage);
+        return lib == null ? null : libs.get(lib).symbol(linkage);
+    }
+
+    /** Largeur (pixels Flash, dans le repère du parent) de la partie {@code part} : _width du clip placé ; 0 sans elle. */
+    public float partWidth(String linkage, String part) {
+        String lib = libOf(linkage);
+        if (lib == null) return 0;
+        SpriteLibrary.Placement p = libs.get(lib).parts.get(linkage + "/" + part);
+        SpriteLibrary.Clip c = p == null ? null : libs.get(lib).clips.get(p.id);
+        return c == null ? 0 : c.w * (float) Math.hypot(p.a, p.b);
+    }
+
     /** Nombre d'images de la partie nommée, 0 si absente. */
     public int partFrames(String linkage, String part) {
         String lib = libOf(linkage);
         if (lib == null) return 0;
         SpriteLibrary.Placement p = libs.get(lib).parts.get(linkage + "/" + part);
         SpriteLibrary.Clip c = p == null ? null : libs.get(lib).clips.get(p.id);
-        return c == null ? 0 : c.frames;
+        return c == null ? 0 : loopFrames(c); // sans l'image de saut gotoAndPlay (corps de la boule de feu : 18 / 20)
     }
 
     /**

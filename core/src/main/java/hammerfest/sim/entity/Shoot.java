@@ -50,12 +50,12 @@ public abstract class Shoot extends Physics {
     }
 
     @Override
-    public double width() {
+    protected double baseWidth() {
         return 10;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return 10;
     }
 

@@ -103,7 +103,8 @@ public class SpecialManager {
         interrupt(97);
         interrupt(98);
         int bonus = 50000;
-        game.fx("hammer_fx_perfect", GAME_WIDTH * 0.5, GAME_HEIGHT * 0.5);
+        // hammer_fx_perfect : « PARFAIT » (Lang 11) et le bonus affiché (doublé avec le sac à thunes, objet 95)
+        game.fx("perfect:" + (active(95) ? bonus * 2 : bonus), GAME_WIDTH * 0.5, GAME_HEIGHT * 0.5);
         List<Player> pl = game.players();
         for (Player p : pl) p.getScoreHidden(bonus / pl.size());
     }
@@ -122,7 +123,7 @@ public class SpecialManager {
         game.destroyList(SHOOT);
         player.lives++;
         if (perfect) {
-            game.fx("hammer_fx_perfect", GAME_WIDTH * 0.5, GAME_HEIGHT * 0.2);
+            game.fx("perfect:" + (active(95) ? "300000" : "150000"), GAME_WIDTH * 0.5, GAME_HEIGHT * 0.2);
             player.getScoreHidden(150000);
         }
     }
@@ -451,7 +452,7 @@ public class SpecialManager {
                 player.getScore(item, 70000);
                 break;
             case 117:
-                game.pickUp(5000 + 12); // clé de Gordon
+                game.giveKey(12); // clé de Gordon (pas un objet : rien au frigo)
                 player.getScore(item, 10000);
                 break;
             default:

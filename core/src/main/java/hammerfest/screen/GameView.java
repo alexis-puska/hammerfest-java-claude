@@ -174,6 +174,9 @@ public final class GameView implements Disposable {
             tickKeyMessage();
             tickGuuClouds(f);
             fx.tick();
+            tickPopups();
+            if (alertText != null) alertCycles++; // clips joués seuls à 40 images/s, au rythme de la partie
+            for (PerfectPop p : perfects) p.cycles++;
             particles.tick((cx, cy) -> RenderFrame.caseAt(grid, cx, cy));
             aquaBubbles(f);
         }
@@ -188,8 +191,12 @@ public final class GameView implements Disposable {
             float ex = f.eventXs[i], ey = f.eventYs[i];
             if (f.eventSounds[i]) {
                 audio.play(name);
+            } else if (name.startsWith("perfect:")) {
+                perfects.add(new PerfectPop(ex, ey, name.substring(8)));
             } else if (name.startsWith("score:")) {
-                popups.add(new float[]{ex, ey, 0, Integer.parseInt(name.substring(6)), 0});
+                String[] p = name.substring(6).split("\\|");
+                popups.add(new ScorePop(ex, ey, formatNumber(Integer.parseInt(p[0])),
+                        p.length > 1 ? Integer.parseInt(p[1]) : 0xffffff, p.length > 2 ? Integer.parseInt(p[2]) : 0x70658d));
             } else if (name.startsWith("part:")) {
                 String[] p = name.substring(5).split("\\|");
                 int rand = Integer.parseInt(p[2]);
@@ -205,7 +212,7 @@ public final class GameView implements Disposable {
             } else if (name.startsWith("alert:")) {
                 String[] parts = name.substring(6).split("\\|", 3);
                 alertText = (parts.length > 2 ? parts[2] : "") + app.data.lang.get(parts[0]) + (parts.length > 1 ? parts[1] : "");
-                alertTime = 0;
+                alertCycles = 0;
             } else if (name.startsWith("explodeZone|")) { // attachExplosion / attachExplodeZone : taille et fusion d'origine
                 String[] p = name.split("\\|");
                 float w = sprites.clipRect("explodeZone", clipBox) ? clipBox[2] : 100;
@@ -230,8 +237,6 @@ public final class GameView implements Disposable {
                 keyMsgField = app.data.lang.has(p[1]) ? app.data.lang.plain(p[1]) : "";
                 keyMsgTimer = Integer.parseInt(p[2]) * Const.SECOND;
                 keyMsgAlpha = 1;
-            } else if (name.startsWith("time:")) {
-                popups.add(new float[]{ex, ey, 0, Integer.parseInt(name.substring(5)), 1});
             } else {
                 if (name.startsWith("hurryUp")) { // FxManager.attachHurryUp : alerte « VITE ! » (Lang 4)
                     alert(app.data.lang.plain("static.4"));
@@ -322,7 +327,8 @@ public final class GameView implements Disposable {
 
     /**
      * Nom de l'objet ramassé en haut au centre (_x = GAME_WIDTH / 2 + 20, _y = 15), précédé de son icône à 75 %
-     * (_x = -(largeur du texte / 2 + 20), _y = 10, sous-clip arrêté) ; jusqu'au prochain objet ou niveau.
+     * (_x = -(largeur du texte / 2 + 20), _y = 10, sous-clip arrêté) ; s'efface peu à peu (GameMode.main), remplacé par
+     * le prochain objet, retiré au niveau suivant.
      */
     private void drawItemName(RenderFrame f) {
         if (f.itemName < 0) return;
@@ -331,9 +337,11 @@ public final class GameView implements Disposable {
         float cx = LevelRenderer.X_OFFSET + Const.GAME_WIDTH * 0.5f + 20;
         GlyphLayout l = new GlyphLayout(itemNameFont, name);
         boolean special = f.itemName < 1000;
+        batch.setColor(1, 1, 1, f.itemNameAlpha);
         sprites.draw(batch, special ? "hammer_item_special" : "hammer_item_score", special ? f.itemName : f.itemName - 1000,
                 0, cx - (l.width * 0.5f + 20), 15 + 10, 0.75f, 0.75f, 0, LevelRenderer.DOC_HEIGHT);
-        fieldText(itemNameFont, name, cx - 201, cx + 202, 15 - 6, 2, Color.WHITE, 1, false);
+        batch.setColor(Color.WHITE);
+        fieldText(itemNameFont, name, cx - 201, cx + 202, 15 - 6, 2, Color.WHITE, f.itemNameAlpha, false);
     }
 
     private void drawKeyMessage() {
@@ -408,7 +416,8 @@ public final class GameView implements Disposable {
         sprites.animClock = f.cycle;
         viewport.apply();
         float shakeX = 0, shakeY = 0;
-        if (f.shakeTimer > 0 && f.shakeTotal > 0) {
+        // GameMode.main : le tremblement avance avec la partie (figé en pause et sur la carte) ; désactivable (Options)
+        if (f.shakeTimer > 0 && f.shakeTotal > 0 && !paused && !mapOpen && app.save.screenShake) {
             float amp = f.shakePower * f.shakeTimer / f.shakeTotal;
             shakeX = (float) ((Math.random() * 2 - 1) * amp);
             shakeY = (float) ((Math.random() * 2 - 1) * amp);
@@ -421,10 +430,16 @@ public final class GameView implements Disposable {
         if (f.flipY) worldMatrix.translate(0, LevelRenderer.DOC_HEIGHT, 0).scale(1, -1, 1);
         batch.setProjectionMatrix(worldMatrix);
         batch.begin();
+        if (f.specialBgId != shownBgId) { // View.attachSpecialBg : le clip du fond repart de sa 1re image
+            shownBgId = f.specialBgId;
+            bgBorn = f.cycle;
+        }
         if (f.specialBgId >= 0) {
+            long age = Math.max(0, f.cycle - bgBorn);
             int subFrames = Math.max(1, sprites.frames("hammer_special_bg", f.specialBgId));
-            int sub = f.specialBgSub >= 0 ? f.specialBgSub + 1 : (f.cycle % subFrames) + 1;
+            int sub = f.specialBgSub >= 0 ? f.specialBgSub + 1 : (int) (age % subFrames) + 1;
             levelRenderer.specialBg = new int[]{f.specialBgId, sub};
+            levelRenderer.specialBgAge = age;
         } else {
             levelRenderer.specialBg = null;
         }
@@ -433,6 +448,7 @@ public final class GameView implements Disposable {
         } else {
             levelRenderer.render(batch);
             drawDecors(f, true); // _sprite_back
+            drawStormClouds(f, false); // talisman scorpide : DP_SPRITE_BACK_LAYER
             drawFloatingPortals(f);
             drawEntities(f);
             drawGuuClouds(f);
@@ -442,6 +458,7 @@ public final class GameView implements Disposable {
             // rochers du niveau 1 recouvrent le haut des colonnes
             levelRenderer.renderSides(batch);
             drawDecors(f, false);
+            drawStormClouds(f, true); // DP_SPRITE_TOP_LAYER
             drawExitAndPointer(f);
         }
         levelRenderer.renderBottomBar(batch);
@@ -464,6 +481,39 @@ public final class GameView implements Disposable {
         viewport.getCamera().update();
     }
 
+    /** Cycle d'apparition des nuages du talisman scorpide, -1 = absents. */
+    private long cloudsBorn = -1;
+
+    /**
+     * SpecialManager, objet 84 : deux clips hammer_fx_clouds en (0, 0) du jeu, l'un sous les entités (speed 0,5,
+     * _y + 9, flou de 4 px non reproduit), l'autre par-dessus (speed 1). Script du clip : chaque bande $ci part à
+     * x = -largeur / 3, recule de speed × (1 - 0,3 i) par image (40 images/s) et avance d'un tiers de sa largeur
+     * quand elle passe -2/3 (bande faite de 3 nuages identiques).
+     */
+    private void drawStormClouds(RenderFrame f, boolean top) {
+        boolean on = false;
+        for (int i = 0; f.ids != null && i < f.ids.length; i++) on |= (f.extras[i] & RenderFrame.EXTRA_CLOUDS) != 0;
+        if (!on) {
+            cloudsBorn = -1;
+            return;
+        }
+        if (cloudsBorn < 0) cloudsBorn = f.cycle;
+        long n = Const.clipAge(Math.max(0, f.cycle - cloudsBorn));
+        float speed = top ? 1f : 0.5f, y = top ? 0 : 9;
+        for (int i = 0; i < 2; i++) {
+            String part = "$c" + i;
+            float third = sprites.partWidth("hammer_fx_clouds", part) / 3;
+            if (third <= 0) continue;
+            float x = -third - (float) ((n * speed * (1 - 0.3 * i)) % third);
+            sprites.drawPart(batch, "hammer_fx_clouds", part, 1, LevelRenderer.X_OFFSET + x, y, 1, 1, Float.NaN,
+                    LevelRenderer.DOC_HEIGHT);
+        }
+    }
+
+    /** Fond spécial affiché (-1 = aucun) et cycle de son apparition. */
+    private int shownBgId = -1;
+    private long bgBorn;
+
     private final com.badlogic.gdx.math.Rectangle scissor = new com.badlogic.gdx.math.Rectangle();
     private final com.badlogic.gdx.math.Rectangle docArea =
             new com.badlogic.gdx.math.Rectangle(0, 0, LevelRenderer.DOC_WIDTH, LevelRenderer.DOC_HEIGHT);
@@ -479,16 +529,32 @@ public final class GameView implements Disposable {
         ScissorStack.calculateScissors(viewport.getCamera(), viewport.getScreenX(), viewport.getScreenY(),
                 viewport.getScreenWidth(), viewport.getScreenHeight(), batch.getTransformMatrix(), docArea, scissor);
         boolean clipped = ScissorStack.pushScissors(scissor);
-        batch.setProjectionMatrix(worldMatrix.cpy().translate(0, -Const.GAME_HEIGHT * (1 - s), 0));
+        // ViewManager.update : décalages de la nouvelle vue et de la vue clonée (fake) ; fondu : fake qui s'efface
+        float viewX = 0, viewY = 0, fakeX = 0, fakeY = 0, fakeAlpha = 1, w = Const.GAME_WIDTH + 20;
+        if (f.scrollKind == Game.TRANSITION_RIGHT) { // portail à droite : le niveau arrive par la droite
+            viewX = w * (1 - s);
+            fakeX = -w * s;
+        } else if (f.scrollKind == Game.TRANSITION_LEFT) {
+            viewX = -w * (1 - s);
+            fakeX = w * s;
+        } else if (f.scrollKind == Game.TRANSITION_FADE) { // fake._alpha -= FADE_SPEED (flou non reproduit)
+            fakeAlpha = 1 - f.scroll / (float) (Math.PI / 2);
+        } else {
+            viewY = -Const.GAME_HEIGHT * (1 - s);
+            fakeY = Const.GAME_HEIGHT * s;
+        }
+        batch.setProjectionMatrix(worldMatrix.cpy().translate(viewX, viewY, 0));
         levelRenderer.render(batch);
         drawDecors(f, true);
         levelRenderer.renderSides(batch);
         drawDecors(f, false);
-        batch.setProjectionMatrix(worldMatrix.cpy().translate(0, Const.GAME_HEIGHT * s, 0));
+        batch.setProjectionMatrix(worldMatrix.cpy().translate(fakeX, fakeY, 0));
+        batch.setColor(1, 1, 1, Math.max(0, fakeAlpha));
         prevRenderer.renderSnapshot(batch);
         if (prevDecors != null) drawDecors(prevDecors, true);
         prevRenderer.renderSides(batch);
         if (prevDecors != null) drawDecors(prevDecors, false);
+        batch.setColor(Color.WHITE);
         batch.flush();
         if (clipped) ScissorStack.popScissors();
         batch.setProjectionMatrix(worldMatrix);
@@ -774,23 +840,68 @@ public final class GameView implements Disposable {
         }
     }
 
-    /** Points gagnés qui montent puis s'effacent : {x, y, âge en s, valeur, 1 = bonus de temps}. */
-    private final List<float[]> popups = new ArrayList<>();
+    /** Points gagnés (FxManager.attachScorePop, clip popScore) : position, texte, couleurs, cycles écoulés. */
+    private static final class ScorePop {
+        final float x, y;
+        final String text;
+        final int base, dark;
+        int age;
+
+        ScorePop(float x, float y, String text, int base, int dark) {
+            this.x = x;
+            this.y = y;
+            this.text = text;
+            this.base = base;
+            this.dark = dark;
+        }
+    }
+
+    private final List<ScorePop> popups = new ArrayList<>();
+    /** Police des points par couleurs (texte, contour) : Franklin Gothic Heavy 11 px, GlowFilter de 2 px. */
+    private final java.util.Map<Long, BitmapFont> popFonts = new java.util.HashMap<>();
+
+    /**
+     * Clip popScore (39 images à 40 images/s) : le champ « label » monte de 1,175 px par image depuis y - 11, puis
+     * s'aplatit sur les 5 dernières (_yscale 81 → 7 %) ; texte centré, sans fondu.
+     */
+    private static final int POP_FRAMES = 39;
+    private static final float[] POP_SQUASH = {0.8134f, 0.6269f, 0.4403f, 0.2537f, 0.0672f};
+
+    private void tickPopups() {
+        for (Iterator<ScorePop> it = popups.iterator(); it.hasNext(); ) {
+            ScorePop p = it.next();
+            if (Const.clipAge(++p.age) >= POP_FRAMES) it.remove();
+        }
+    }
 
     private void drawPopups() {
-        float dt = Gdx.graphics.getDeltaTime();
-        for (Iterator<float[]> it = popups.iterator(); it.hasNext(); ) {
-            float[] p = it.next();
-            p[2] += dt;
-            if (p[2] > 1.2f) {
-                it.remove();
-                continue;
+        for (ScorePop p : popups) {
+            int frame = (int) Math.min(POP_FRAMES - 1, Const.clipAge(p.age)); // 0..38
+            float labelY, sy = 1;
+            if (frame < 34) {
+                labelY = -11 - 1.175f * frame;
+            } else {
+                labelY = -49.8f - 0.875f * (frame - 33);
+                sy = POP_SQUASH[frame - 34];
             }
-            font.setColor(1, 1, 0.6f, 1 - p[2] / 1.2f);
-            String s = p.length > 4 && p[4] == 1 ? "-" + (int) p[3] + Tr.t(" sec") : String.valueOf((int) p[3]);
-            font.draw(batch, s, LevelRenderer.X_OFFSET + p[0] - s.length() * 3.5f, LevelRenderer.DOC_HEIGHT - p[1] + 30 + p[2] * 25);
+            long key = ((long) p.base << 24) | p.dark;
+            BitmapFont pf = popFonts.computeIfAbsent(key, k -> hammerfest.render.Fonts.load(
+                    Gdx.files.internal("fonts/hammerfest.ttf"), 11, FONT_OVERSAMPLE, p.base, 1.5f, p.dark));
+            hammerfest.render.Fonts.setScale(pf, 1, sy);
+            // champ de -34,2 à 34,2 px, haut à -10,6 px du label (marge de 2 px), aplati vers le label
+            float top = p.y + labelY - 10.6f * sy;
+            float cx = LevelRenderer.X_OFFSET + p.x;
+            pf.draw(batch, p.text, cx - 60, LevelRenderer.DOC_HEIGHT - top, 120, com.badlogic.gdx.utils.Align.center, false);
         }
-        font.setColor(Color.WHITE);
+    }
+
+    /** Data.formatNumber : chiffres groupés par 3 avec des points, sauf les nombres négatifs. */
+    static String formatNumber(int n) {
+        String txt = String.valueOf(n);
+        if (txt.indexOf('-') < 0) {
+            for (int i = txt.length() - 3; i > 0; i -= 3) txt = txt.substring(0, i) + "." + txt.substring(i);
+        }
+        return txt;
     }
 
     /** Barre de vie de Tuberculoz (verticale à gauche). */
@@ -913,6 +1024,7 @@ public final class GameView implements Disposable {
                     LevelRenderer.DOC_WIDTH / 2f - 40, 15);
         }
         drawAlert();
+        drawPerfects();
         if (paused) {
             if (mapOpen) drawMap(f);
             else drawPauseHelp(f);
@@ -1272,7 +1384,8 @@ public final class GameView implements Disposable {
 
     /** Message d'alerte au centre de l'écran (FxManager.attachAlert), 2,5 s. */
     private String alertText;
-    private float alertTime;
+    /** Cycles de jeu écoulés depuis l'alerte (figés en pause). */
+    private int alertCycles;
 
     /** Touche M : coupe ou rétablit la musique (réglage enregistré par l'écran appelant). */
     public void toggleMusic() {
@@ -1283,41 +1396,80 @@ public final class GameView implements Disposable {
     /** Affiche une alerte (aussi utilisé pour les messages réseau). */
     public void alert(String text) {
         alertText = text;
-        alertTime = 0;
+        alertCycles = 0;
     }
 
     /**
-     * Clip « hurryUp » (FxManager.attachAlert) : le texte arrive de la droite (images 1 à 8), reste au centre
-     * (images 9-10 rejouées tant que timer = 50 cycles n'est pas écoulé), puis repart vers la gauche (11 à 18).
-     * Le clip exporté contient le texte par défaut du champ (« pouet ») : on dessine le vrai texte à sa place.
-     * Décalage horizontal du centre du texte par image (mesuré sur l'export), y = centre de l'écran + 28.
+     * Clips « hurryUp » (FxManager.attachAlert) et « hammer_fx_perfect » : leur contenu glisse de la droite au centre
+     * (images 1 à 9), y reste, puis repart vers la gauche (11 à 18) ; retiré à l'image 19. Position x du contenu par
+     * image (0-based), relevée dans le SWF.
      */
-    private static final float[] ALERT_X = {317, 212, 108, 55, 3, -1, -5, -1, 3, 3, 3, 7, 11, -53, -117, -181, -245, -310};
+    private static final float[] SLIDE_X = {313.95f, 196.25f, 104.7f, 39.3f, 0.1f, -13f, -8.65f, -4.35f, 0, 0, 0, 2, 8,
+            -56.2f, -120.4f, -184.6f, -248.8f, -313f};
+
+    /**
+     * Image (0-based) de ces clips après {@code n} images jouées (40 images/s), -1 = retiré. Leur script pose timer à
+     * l'image 8 puis, à chaque passage par l'image 10, fait timer -= _global.tmod (0,8 à 40 images/s) et revient à
+     * l'image 9 tant que timer &gt; 0 : maintien de timer / 0,8 images (VITE ! : 50 → 1,6 s ; PARFAIT : 80 → 2,5 s).
+     */
+    static int slideFrame(int n, float timer) {
+        int k = (int) Math.ceil(timer / 0.8f);
+        if (n < 9) return n;
+        if (n < 8 + k) return 8;
+        int i = 9 + (n - 8 - k);
+        return i >= SLIDE_X.length ? -1 : i;
+    }
+
+    /** Champ « label » de hurryUp : Franklin Gothic Heavy 45 px, blanc, centré, sans contour. */
+    private final BitmapFont alertFont = loadFont(Gdx.files.internal("fonts/hammerfest.ttf"), 45, false);
 
     private void drawAlert() {
         if (alertText == null) return;
-        if (!paused) alertTime += Gdx.graphics.getDeltaTime();
-        float c = alertTime * 32; // cycles écoulés
-        float frame; // 0-based, fractionnaire
-        if (c < 9) frame = c;
-        else if (c < 59) frame = 9;
-        else frame = 10 + (c - 59);
-        if (frame >= ALERT_X.length - 1) {
+        int i = slideFrame((int) Const.clipAge(alertCycles), 50);
+        if (i < 0) {
             alertText = null;
             return;
         }
-        int i = (int) frame;
-        float t = frame - i;
-        float dx = ALERT_X[i] + (ALERT_X[Math.min(i + 1, ALERT_X.length - 1)] - ALERT_X[i]) * t;
-        hammerfest.render.Fonts.setScale(font, 2f);
-        GlyphLayout layout = new GlyphLayout(font, alertText);
-        float cx = LevelRenderer.X_OFFSET + Const.GAME_WIDTH / 2f + dx;
-        float cy = LevelRenderer.DOC_HEIGHT - (Const.GAME_HEIGHT / 2f + 28);
-        font.setColor(0, 0, 0, 0.6f);
-        font.draw(batch, alertText, cx - layout.width / 2f + 2, cy + layout.height / 2f - 2);
-        font.setColor(Color.WHITE);
-        font.draw(batch, alertText, cx - layout.width / 2f, cy + layout.height / 2f);
-        hammerfest.render.Fonts.setScale(font, 1f);
+        // clip au centre du jeu ; champ de -228 à 228 px, haut à -29,45 px (texte à -27,45)
+        float cx = LevelRenderer.X_OFFSET + Const.GAME_WIDTH / 2f + SLIDE_X[i];
+        float cy = Const.GAME_HEIGHT / 2f;
+        fieldText(alertFont, alertText, cx - 228, cx + 228, cy - 29.45f, 2, Color.WHITE, 1, false);
+    }
+
+    /** « PARFAIT » (SpecialManager.onPerfect, executeExtend) : position du clip, bonus affiché, temps écoulé (s). */
+    private static final class PerfectPop {
+        final float x, y;
+        final String bonus;
+        int cycles;
+
+        PerfectPop(float x, float y, String bonus) {
+            this.x = x;
+            this.y = y;
+            this.bonus = bonus;
+        }
+    }
+
+    private final List<PerfectPop> perfects = new ArrayList<>();
+    /** Champs du clip 772 : bonus (60 px) et « PARFAIT » (26 px), Franklin Gothic Heavy #A45200, centrés. */
+    private final BitmapFont perfectBonusFont = hammerfest.render.Fonts.load(Gdx.files.internal("fonts/hammerfest.ttf"),
+            60, FONT_OVERSAMPLE, 0xA45200, 0, 0);
+    private final BitmapFont perfectLabelFont = hammerfest.render.Fonts.load(Gdx.files.internal("fonts/hammerfest.ttf"),
+            26, FONT_OVERSAMPLE, 0xA45200, 0, 0);
+
+    private void drawPerfects() {
+        for (Iterator<PerfectPop> it = perfects.iterator(); it.hasNext(); ) {
+            PerfectPop p = it.next();
+            int i = slideFrame((int) Const.clipAge(p.cycles), 80);
+            if (i < 0) {
+                it.remove();
+                continue;
+            }
+            float cx = LevelRenderer.X_OFFSET + p.x;
+            sprites.draw(batch, "hammer_fx_perfect", -1, i + 1, cx, p.y, 1, 1, LevelRenderer.DOC_HEIGHT); // étoiles
+            float x = cx + SLIDE_X[i];
+            fieldText(perfectBonusFont, p.bonus, x - 115, x + 115, p.y - 40.8f, 2, Color.WHITE, 1, false);
+            fieldText(perfectLabelFont, app.data.lang.plain("static.11"), x - 115, x + 115, p.y + 18.95f, 2, Color.WHITE, 1, false);
+        }
     }
 
     /** Compte à rebours de départ (hammer_interf_starter) et temps du dernier niveau (hammer_interf_time). */
@@ -1343,6 +1495,10 @@ public final class GameView implements Disposable {
     public void dispose() {
         batch.dispose();
         popFont.dispose();
+        for (BitmapFont pf : popFonts.values()) pf.dispose();
+        alertFont.dispose();
+        perfectBonusFont.dispose();
+        perfectLabelFont.dispose();
         headerFont.dispose();
         smallFont.dispose();
         levelRenderer.dispose();

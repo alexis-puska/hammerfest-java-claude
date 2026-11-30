@@ -43,7 +43,7 @@ public class ScoreItem extends Item {
         p.getScore(this, value());
         if (game.fl_timeAttack && id == 0) { // cristal : du temps en moins
             int bonus = game.crystalTimeBonus(subId);
-            for (Player pl : game.players()) game.timePop(pl.x, pl.y, bonus);
+            for (Player pl : game.players()) game.timePop(pl, bonus);
         }
         game.pickUp(id + 1000);
         if (game.itemRarity(id + 1000) > 0) game.attachItemName(id + 1000); // ScoreItem.execute : rareté r > 0

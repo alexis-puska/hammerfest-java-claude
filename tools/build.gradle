@@ -40,6 +40,10 @@ def playerVariants = ['igor', 'sandy', 'soccer1', 'soccer2', 'head2', 'head3', '
     'soccer1-crown', 'soccer1-lose', 'soccer2-crown', 'soccer2-lose']
 // chacune aussi avec la carotte d'Igor (famille 108 ou objet 102) : <v>-carot
 playerVariants = playerVariants + playerVariants.collect { it + '-carot' }
+// variantes traitées : toutes sans -Plibs ; -Pvariants=all ou -Pvariants=igor,sandy pour les choisir (avec -Plibs=…)
+def variantsProp = project.findProperty('variants')?.toString()
+def selectedVariants = variantsProp == null ? (onlyLibs ? [] : playerVariants)
+    : (variantsProp == 'all' ? playerVariants : variantsProp.split(',') as List)
 
 // ./gradlew tools:layoutSprites  ->  assets/sprites/<lib>.json (images, cadres, sous-clips)
 tasks.register('layoutSprites') {
@@ -66,7 +70,7 @@ tasks.register('layoutSprites') {
       }
     }
     // Variantes du joueur (Sandy, tenues de foot) : même mise en page que anims, images de build/swf-export/anims-<v>
-    (onlyLibs ? [] : playerVariants).each { v ->
+    selectedVariants.each { v ->
       def png = new File(swfExport, "anims-${v}")
       def animsXml = new File(swfExport, "anims-${v}.xml") // XML de la variante : cadres conformes à ses images
       if (!animsXml.exists() || !png.exists()) return
@@ -148,7 +152,7 @@ tasks.register('packSprites') {
         args json.absolutePath, (x2.isDirectory() ? x2 : new File(swfExport, lib)).absolutePath, new File(assetsDir, 'sprites').absolutePath, lib
       }
     }
-    (onlyLibs ? [] : playerVariants).each { v ->
+    selectedVariants.each { v ->
       def json = new File(assetsDir, "sprites/${v}.json")
       if (!json.exists()) return
       project.javaexec {

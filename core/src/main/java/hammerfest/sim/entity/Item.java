@@ -43,12 +43,12 @@ public abstract class Item extends Physics {
     }
 
     @Override
-    public double width() {
+    protected double baseWidth() {
         return 20;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return 20;
     }
 

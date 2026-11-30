@@ -147,9 +147,29 @@ class DimensionTest {
         Game g = game(11);
         g.fl_clear = true;
         assertTrue(g.usePortal(0, null), "le portail du niveau 11 mène à une dimension");
-        GameTest.run(g, 2, 0);
+        GameTest.run(g, 10, 0);
+        assertEquals(0, g.currentDim, "aspiré par le vortex : encore dans le puits");
+        assertTrue(Math.abs(g.players().get(0).xscale) < 30, "Igor rétrécit (×0,85 par cycle)");
+        GameTest.run(g, 20, 0);
         assertNotEquals(0, g.currentDim, "entré dans la dimension");
+        assertEquals(100, Math.abs(g.players().get(0).xscale), 0.01, "taille rétablie à l'arrivée");
         assertEquals(1, g.mapTravels.size(), "sortie notée sur la carte");
+    }
+
+    /** Transition de dimension (ViewManager) : partie verrouillée, joueurs placés à la fin (onRestore). */
+    @Test
+    void dimensionTransitionLocksThenPlacesPlayers() throws Exception {
+        Game g = game(11);
+        g.scrollTransitions = true;
+        g.fl_clear = true;
+        g.switchDimension(1, 0, -1); // pid < 0 : fondu, arrivée au départ du niveau
+        assertTrue(g.scrolling(), "transition en cours");
+        assertEquals(Game.TRANSITION_FADE, g.scrollKind);
+        assertFalse(g.players().get(0).visible, "joueur caché pendant la transition");
+        GameTest.run(g, 14, 0); // 100 / 8 = 12,5 cycles
+        assertFalse(g.scrolling(), "fondu terminé");
+        assertTrue(g.players().get(0).visible, "joueur placé au départ du niveau");
+        assertEquals(1, g.currentDim);
     }
 
     @Test

@@ -81,6 +81,72 @@ public abstract class Animator extends Trigger {
         frame = 0;
     }
 
+    // ------------------------------------------------------------------ taille (collisions)
+
+    /**
+     * _width du clip affiché (Entity.hitBound) : cadre du dessin de l'image courante (FrameSource.clipSize), à
+     * l'échelle et à la rotation de l'entité ; {@link #baseWidth()} si les images ne sont pas connues (tests).
+     */
+    @Override
+    public double width() {
+        return shownSize() ? shownW : baseWidth();
+    }
+
+    /** _height du clip affiché, voir {@link #width()}. */
+    @Override
+    public double height() {
+        return shownSize() ? shownH : baseHeight();
+    }
+
+    /** Taille fixe à défaut des images (20 × 20). */
+    protected double baseWidth() {
+        return 20;
+    }
+
+    protected double baseHeight() {
+        return 20;
+    }
+
+    /** _yscale de l'entité (facteur) : celui d'Entity.scale. */
+    protected double shownYScale() {
+        return scaleFactor;
+    }
+
+    /** _rotation de l'entité (degrés). */
+    protected double shownRotation() {
+        return rotation;
+    }
+
+    private final double[] clipSize = new double[2];
+    private double shownW, shownH;
+    /** Dernier état mesuré (anim, image, échelles, rotations du clip et du sous-clip) : mesure réutilisée. */
+    private final double[] shownKey = new double[9];
+    private boolean shownOk;
+
+    private boolean shownSize() {
+        if (game == null || game.frames == null) return false;
+        double ys = shownYScale(), rot = shownRotation();
+        double[] k = shownKey;
+        if (k[0] == animId && k[1] == subFrame && k[2] == xscale && k[3] == ys && k[4] == rot && k[5] == subXscale
+                && k[6] == subYscale && k[7] == subRotation && k[8] == 1) {
+            return shownOk;
+        }
+        k[0] = animId; k[1] = subFrame; k[2] = xscale; k[3] = ys; k[4] = rot; k[5] = subXscale; k[6] = subYscale;
+        k[7] = subRotation; k[8] = 1;
+        shownOk = game.frames.clipSize(linkage, animId, subFrame, subXscale / 100, subYscale / 100, subRotation, clipSize);
+        if (!shownOk) return false;
+        double w = clipSize[0] * Math.abs(xscale) / 100, h = clipSize[1] * Math.abs(ys);
+        if (rot != 0) { // cadre du dessin tourné
+            double c = Math.abs(Math.cos(Math.toRadians(rot))), s = Math.abs(Math.sin(Math.toRadians(rot)));
+            double rw = w * c + h * s, rh = w * s + h * c;
+            w = rw;
+            h = rh;
+        }
+        shownW = w;
+        shownH = h;
+        return true;
+    }
+
     /** Images du sous-clip de l'animation courante. */
     public int subTotal() {
         return Math.max(1, game.frames.frames(linkage, animId));
@@ -124,7 +190,8 @@ public abstract class Animator extends Trigger {
                     }
                 }
                 if (!fl_break) {
-                    subFrame = Math.min(subFrame + 1, subTotal());
+                    // sub.nextFrame() : le script de l'image peut renvoyer ailleurs (gotoAndPlay de la chute d'Igor)
+                    subFrame = Math.min(game.frames.enterFrame(linkage, animId, subFrame + 1), subTotal());
                     frame--;
                 }
             }

@@ -22,7 +22,7 @@ public class Lwjgl3Launcher {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> logCrash(dir, e));
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-            config.setTitle("Hammerfest");
+            config.setTitle("Hammerfest " + hammerfest.Version.NAME);
             float scale = windowScale();
             config.setWindowedMode(Math.round(GAME_WIDTH * scale), Math.round(GAME_HEIGHT * scale));
             config.setResizable(true);

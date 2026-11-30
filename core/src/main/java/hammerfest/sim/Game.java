@@ -217,6 +217,7 @@ public class Game {
                 int px = world.data.playerX;
                 int cx = pid == 0 ? px : (int) (LEVEL_WIDTH * 0.5 + (LEVEL_WIDTH * 0.5 - px));
                 p.initPlayer(this, Entity.xCtr(cx), Entity.yCtr(world.data.playerY));
+                p.baseColor = BASE_COLORS[pid]; // TimeAttackMulti.initPlayer (contour inchangé)
                 if (pid == 1) {
                     p.name = "Sandy";
                     p.skin = 2;
@@ -228,6 +229,8 @@ public class Game {
                 p.initPlayer(this, Entity.xCtr(pid == 0 ? 5 : 14), Entity.yCtr(-2));
                 // MultiCoop.initPlayer : moitié des vies (arrondie au-dessus) ; le joueur 2 est Sandy
                 p.lives = (int) Math.ceil(p.lives * 0.5);
+                p.baseColor = BASE_COLORS[pid];
+                p.darkColor = DARK_COLORS[pid];
                 if (pid == 1) {
                     p.name = "Sandy";
                     p.skin = 2;
@@ -251,9 +254,15 @@ public class Game {
         if (scrollCpt >= 0) {
             // ViewManager.update : défilement vers le niveau suivant, partie verrouillée (GameMode.lock : ni
             // entités, ni scripts, ni chrono) ; onScrollDone → onLevelReady puis le cycle continue normalement
-            scrollCpt += SCROLL_SPEED * tmod;
+            // fondu : opacité de la vue quittée de 100 à 0 (FADE_SPEED par cycle), ramenée à l'angle 0..π/2
+            scrollCpt += (scrollKind == TRANSITION_FADE ? Math.PI / 2 * FADE_SPEED / 100 : SCROLL_SPEED) * tmod;
             if (scrollCpt < Math.PI / 2) return;
             scrollCpt = -1;
+            if (restorePid != NO_RESTORE) { // GameMechanics.onHScrollDone / onFadeDone : game.onRestore puis onViewReady
+                int pid = restorePid;
+                restorePid = NO_RESTORE;
+                onRestore(pid);
+            }
             onLevelReady();
         }
         levelCycle++;
@@ -261,6 +270,7 @@ public class Game {
         fl_aqua = getDynamicVar("AQUA") != null;
         if (script != null) script.update();
         updateItemTimers();
+        updateItemName();
         updateHurry();
         holeUpdate();
         updateBg();
@@ -295,8 +305,23 @@ public class Game {
             PortalLinks.Link link = pendingLink;
             pendingLink = null;
             switchDimension(link.toDid, link.toLid, link.toPid);
+            if (scrolling()) return;
         }
         checkLevelClear();
+        // GameMode.main, « Joueurs en téléportation portail » : aspirés par le vortex ouvert par script, ils rétrécissent
+        // de 15 % par cycle ; le changement de dimension a lieu quand l'un d'eux est réduit à 2 %
+        if (nextLink != null) {
+            for (Player p : players) {
+                p.xscale *= 0.85;
+                if (Math.abs(p.xscale) <= 2) {
+                    PortalLinks.Link link = nextLink;
+                    nextLink = null;
+                    switchDimension(link.toDid, link.toLid, link.toPid);
+                    break;
+                }
+            }
+            if (scrolling()) return;
+        }
         // GameMode.main : fausse indication de sortie (ennemis revenus), pas de flèche en apprentissage ni au SoccerFest
         if (exitArrow && (countList(BAD_CLEAR) > 0 || fl_tutorial || fl_soccer)) detachExit();
         // GameMode.main, « Enervement minimum » : en Cauchemar, tout ennemi à éliminer est au moins énervé d'un cran,
@@ -357,36 +382,90 @@ public class Game {
         return currentDim == 0;
     }
 
-    /** GameMode.usePortal : false si le portail ne mène nulle part. */
+    /**
+     * GameMode.usePortal : false si le portail ne mène nulle part. Joueur dans un rayon de portail : changement de
+     * dimension en fin de cycle ; portail ouvert par script (e_portal, {@code e} null) : les joueurs sont d'abord
+     * aspirés par le vortex (nextLink).
+     */
     public boolean usePortal(int pid, Entity e) {
+        if (nextLink != null) return false;
         if (pendingLink != null) return true;
         PortalLinks.Link link = links.get(currentDim, levelId, pid);
         if (link == null || link.toDid >= dimensionNames.length || setLoader == null) return false;
-        pendingLink = link; // appliqué en fin de cycle (pas pendant le déplacement des entités)
+        // Portail ouvert par script (e_openPortal) : pas d'entité ; en Flash e.x vaut alors « undefined », la
+        // comparaison est fausse : sortie notée à GAUCHE du puits, défilement vers la droite (le retour, lui, suit le
+        // point d'arrivée : souvent à droite), comme dans le jeu d'origine.
+        fl_rightPortal = e != null && flipCoordReal(e.x) >= GAME_WIDTH * 0.5;
         if (isMainWorld()) { // GameMode.usePortal : sortie notée sur la carte, côté du portail
-            // Portail ouvert par script (e_openPortal) : pas d'entité ; en Flash e.x vaut alors « undefined », la
-            // comparaison est fausse et la sortie est toujours notée à GAUCHE du puits (le retour, lui, suit le point
-            // d'arrivée : souvent à droite), comme dans le jeu d'origine.
-            boolean right = e != null && flipCoordReal(e.x) >= GAME_WIDTH * 0.5;
-            registerMapEvent(right ? EVENT_EXIT_RIGHT : EVENT_EXIT_LEFT,
+            registerMapEvent(fl_rightPortal ? EVENT_EXIT_RIGHT : EVENT_EXIT_LEFT,
                     (levelId + 1) + ". {level." + link.toDid + "." + link.toLid + "}");
         }
-        for (Player p : players) p.hide();
+        if (e == null) {
+            double[] portal = floatingPortals.get(pid);
+            for (Player p : players) {
+                p.dx = portal != null ? (portal[0] - p.x) * 0.018 : 0;
+                p.dy = portal != null ? (portal[1] - p.y) * 0.018 : 0;
+                p.fl_hitWall = false;
+                p.fl_hitGround = false;
+                p.fl_gravity = false;
+                p.fl_friction = false;
+                p.specialMan.clearTemp();
+                p.unshield();
+                p.lockControls(SECOND * 9999);
+                p.playAnim(Anim.PLAYER_DIE);
+                p.fl_portalSuck = true;
+            }
+            nextLink = link;
+        } else {
+            pendingLink = link; // appliqué en fin de cycle (pas pendant le déplacement des entités)
+            for (Player p : players) p.hide();
+        }
         return true;
     }
 
     private PortalLinks.Link pendingLink;
+    /** GameMode.nextLink : vortex ouvert par script, joueurs aspirés avant le changement de dimension. */
+    private PortalLinks.Link nextLink;
+    /** GameMode.fl_rightPortal : portail pris dans la moitié droite, le nouveau niveau arrive par la droite. */
+    private boolean fl_rightPortal;
+    /** Genres de transition (RenderFrame.scrollKind) : vers le niveau suivant, de dimension (ViewManager). */
+    public static final int TRANSITION_DOWN = 0, TRANSITION_RIGHT = 1, TRANSITION_LEFT = -1, TRANSITION_FADE = 2;
+    /** Transition en cours (avec scrollCpt) : défilement vertical, horizontal (fl_hscrolling) ou fondu (fl_fading). */
+    public int scrollKind = TRANSITION_DOWN;
+    private static final int NO_RESTORE = Integer.MIN_VALUE;
+    /** Portail d'arrivée (GameMode.portalId) appliqué à la fin de la transition de dimension (onRestore). */
+    private int restorePid = NO_RESTORE;
+    /** GameMode.latePlayers : joueurs qui n'étaient pas dans le portail, assommés plus longtemps à l'arrivée. */
+    private final List<Player> latePlayers = new ArrayList<>();
 
-    /** GameMode.switchDimensionById + onRestore : change de dimension et place les joueurs au portail d'arrivée. */
+    /**
+     * GameMode.switchDimensionById : change de dimension. La vue du niveau quitté laisse place au nouveau niveau par un
+     * défilement horizontal (du côté du portail pris) ou un fondu (arrivée au départ du niveau, pid &lt; 0), partie
+     * verrouillée ; les joueurs sont ensuite placés au portail d'arrivée (onRestore) et le niveau démarre.
+     */
     public void switchDimension(int did, int lid, int pid) {
         if (!fl_clear) return;
         LevelSet target = setLoader.apply(dimensionNames[did]);
         if (target == null || lid < 0 || lid >= target.levels.size()) return;
+        latePlayers.clear();
         for (Player p : players) {
             p.specialMan.clearTemp();
             p.specialMan.clearRec();
+            p.xscale = Math.signum(p.xscale == 0 ? 1 : p.xscale) * p.scaleFactor * 100; // fin de l'aspiration
+            p.fl_portalSuck = false;
+            p.lockTimer = 0;
+            p.fl_lockControls = false;
+            p.fl_gravity = true;
+            p.fl_friction = true;
+            if (!p.fl_kill) {
+                p.fl_hitWall = true;
+                p.fl_hitGround = true;
+            }
             p.changeWeapon(WEAPON_B_CLASSIC);
+            if (world.getCase(p.cx, p.cy) != FIELD_PORTAL) latePlayers.add(p);
+            p.hide();
         }
+        nextLink = null;
         if (fl_bossRush) registerLevelTime();
         dimLevels.put(currentDim, levelId);
         if (script != null && currentKey >= 0) savedScripts.put(currentKey, script.save()); // suspend
@@ -394,9 +473,23 @@ public class Game {
         set = target;
         floatingPortals.clear();
         fakeLevelId = isMainWorld() ? null : 0;
-        goTo(lid);
-        if (!isMainWorld()) fakeLevelId = 0;
-        // onRestore : arrivée à côté du portail pid (ou au départ si pid < 0)
+        loadLevel(lid); // SetManager.goto : niveau chargé, joueurs laissés où ils sont (pas GameMode.goto)
+        if (scrollTransitions) {
+            prepareLevel();
+            script.compile();
+            levelPrepared = true;
+            scrollKind = pid < 0 ? TRANSITION_FADE : fl_rightPortal ? TRANSITION_RIGHT : TRANSITION_LEFT;
+            scrollCpt = 0;
+            restorePid = pid;
+            return;
+        }
+        onRestore(pid);
+        onLevelReady();
+    }
+
+    /** GameMode.onRestore : partie déverrouillée, joueurs placés au portail d'arrivée {@code pid}. */
+    private void onRestore(int pid) {
+        // getPortalEntrance : arrivée à côté du portail pid (ou au départ si pid < 0)
         int px = world.data.playerX, py = world.data.playerY;
         boolean unstable = true;
         if (pid >= 0 && pid < world.portalList.size()) {
@@ -415,11 +508,17 @@ public class Game {
         for (Player p : players) {
             p.moveToCase(px, py);
             p.show();
+            p.unshield();
             p.fl_entering = false;
             p.dx = 0;
             p.dy = 0;
             if (unstable) p.knock(SECOND * 0.6);
         }
+        for (Player p : latePlayers) { // pas dans le portail au départ : sonnés plus longtemps
+            p.knock(SECOND * 1.3);
+            p.dx = 0;
+        }
+        latePlayers.clear();
     }
 
     /** Recalcule l'obscurité visée (niveau, script, bougie / ampoule). */
@@ -476,9 +575,16 @@ public class Game {
         }
     }
 
-    /** Clé possédée : débloquée par une quête (famille 5000+id) ou ramassée pendant la partie. */
+    /** Clés données pendant la partie (GameMode.giveKey : clé de Gordon, objet 117), pas des objets du frigo. */
+    private final java.util.Set<Integer> worldKeys = new java.util.HashSet<>();
+
+    public void giveKey(int id) {
+        worldKeys.add(id);
+    }
+
+    /** GameMode.hasKey : clé débloquée par une quête (famille 5000 + id, GameMode.initGame) ou donnée en partie. */
     public boolean hasKey(int id) {
-        return families.contains(5000 + id) || picks.containsKey(5000 + id);
+        return families.contains(5000 + id) || worldKeys.contains(id);
     }
 
     /** GameMode.canAddItem. */
@@ -729,19 +835,8 @@ public class Game {
             if ((id - 1) % 10 == 0 && id > 1 && isMainWorld()) registerMapEvent(EVENT_TIME, formatTime(chronoMs()));
             registerLevelTime();
         }
-        if (currentKey >= 0) visited.add(currentKey); // GameMechanics.goto : setVisited
-        fl_clear = false;
-        levelId = id;
-        if (isMainWorld()) maxLevel = Math.max(maxLevel, id);
-        floatingPortals.clear(); // GameMode.goto : killPortals (vortex non emprunté du niveau quitté)
-        detachExit(); // FxManager.onNextLevel
-        pointer = null;
-        clearLevel();
-        clearExtraHoles(); // GameMode.goto : halos du niveau quitté retirés avant le défilement
         boolean scroll = scrolled && scrollTransitions && world != null;
-        world = new World(levelData(id));
-        mirrorPortals();
-        for (Entity e : getList(ENTITY)) e.world = world;
+        loadLevel(id);
 
         Player best = null;
         for (Player p : players) if (best == null || p.y > best.y) best = p;
@@ -758,10 +853,27 @@ public class Game {
             prepareLevel();
             script.compile();
             levelPrepared = true;
+            scrollKind = TRANSITION_DOWN;
             scrollCpt = 0;
             return;
         }
         onLevelReady();
+    }
+
+    /** Charge le niveau {@code id} du set courant : niveau quitté vidé, nouvelle grille (GameMechanics.goto). */
+    private void loadLevel(int id) {
+        if (currentKey >= 0) visited.add(currentKey); // GameMechanics.goto : setVisited
+        fl_clear = false;
+        levelId = id;
+        if (isMainWorld()) maxLevel = Math.max(maxLevel, id);
+        floatingPortals.clear(); // GameMode.goto : killPortals (vortex non emprunté du niveau quitté)
+        detachExit(); // FxManager.onNextLevel
+        pointer = null;
+        clearLevel();
+        clearExtraHoles(); // halos du niveau quitté retirés avant le défilement
+        world = new World(levelData(id));
+        mirrorPortals();
+        for (Entity e : getList(ENTITY)) e.world = world;
     }
 
     /** Niveau déjà préparé (script compilé) avant le défilement : onLevelReady ne refait pas cette partie. */
@@ -1063,6 +1175,7 @@ public class Game {
 
     /** Soccer.initPlayer : tenue, pas de vies, pas d'arme (ou bombes répulsives), au coup d'envoi. */
     void soccerInitPlayer(Player p) {
+        p.baseColor = BASE_COLORS[team(p) + 1]; // Soccer.initPlayer
         p.skin = p.pid + 3;
         if (p.skin == 4) {
             p.defaultHead = HEAD_SANDY;
@@ -1587,9 +1700,19 @@ public class Game {
      * de rareté > 0), id d'objet (score : 1000 + id), -1 = aucun ; effacé au niveau suivant (clearLevel).
      */
     public int itemNameId = -1;
+    /** Opacité du nom (itemNameMC._alpha, 0 à 100). */
+    public double itemNameAlpha = 100;
 
     public void attachItemName(int id) {
         itemNameId = id;
+        itemNameAlpha = 100;
+    }
+
+    /** GameMode.main : le nom s'efface de plus en plus vite (≈ 300 cycles) et disparaît sous 5 %. */
+    private void updateItemName() {
+        if (itemNameId < 0) return;
+        itemNameAlpha -= (105 - itemNameAlpha) * 0.01;
+        if (itemNameAlpha <= 5) itemNameId = -1;
     }
 
     /**
@@ -1614,13 +1737,16 @@ public class Game {
         events.add(new Event("part:" + pid + "|" + base + "|" + rand + "|" + dir, x, y, false));
     }
 
-    public void scorePop(double x, double y, int value) {
-        events.add(new Event("score:" + value, x, y, false));
+    public void scorePop(double x, double y, int value, int baseColor, int darkColor) {
+        events.add(new Event("score:" + value + "|" + baseColor + "|" + darkColor, x, y, false));
     }
 
-    /** Bonus de temps affiché au-dessus du joueur (Time Attack : « -3 sec »). */
-    public void timePop(double x, double y, int seconds) {
-        events.add(new Event("time:" + seconds, x, y, false));
+    /**
+     * Bonus de temps du Time Attack (TimeAttack : attachScorePop(…, "-" + bonus + " sec")) : formatNumberStr ne
+     * garde que le nombre, « -3 » s'affiche.
+     */
+    public void timePop(Player p, int seconds) {
+        scorePop(p.x, p.y, -seconds, p.baseColor, p.darkColor);
     }
 
     public void sound(String name) {

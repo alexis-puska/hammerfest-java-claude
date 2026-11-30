@@ -40,6 +40,8 @@ public class Player extends Physics {
     public int maxBombs;
     public double coolDown;
     public boolean fl_lockControls;
+    /** Aspiré par un vortex ouvert par script (GameMode.usePortal) : _yscale = |_xscale| au rendu. */
+    public boolean fl_portalSuck;
     public boolean fl_entering;
     public boolean fl_knock;
     public double knockTimer;
@@ -70,6 +72,8 @@ public class Player extends Physics {
     /** Tête par défaut (Igor : normale, Sandy en coopératif) et apparence du corps (Data skin). */
     public int defaultHead = HEAD_NORMAL;
     public int skin = 1;
+    /** Couleurs des points gagnés (Data.BASE_COLORS / DARK_COLORS : texte et contour), changées par le mode. */
+    public int baseColor = BASE_COLORS[0], darkColor = DARK_COLORS[0];
     public boolean fl_shield;
     public double shieldTimer;
     final boolean[] extendList = new boolean[EXTENDS];
@@ -105,12 +109,17 @@ public class Player extends Physics {
     }
 
     @Override
-    public double width() {
+    protected double shownYScale() {
+        return fl_portalSuck ? Math.abs(xscale) / 100 : scaleFactor; // aspiré : _yscale = |_xscale|
+    }
+
+    @Override
+    protected double baseWidth() {
         return WIDTH;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return HEIGHT;
     }
 
@@ -259,7 +268,7 @@ public class Player extends Physics {
     /** Points gagnés, avec affichage au-dessus de l'origine (Player.getScore). */
     public void getScore(Entity origin, int value) {
         if (game.fl_timeAttack) return; // Time Attack : pas de score
-        if (origin != null) game.scorePop(origin.x, origin.y, specialMan.active(95) ? value * 2 : value);
+        if (origin != null) game.scorePop(origin.x, origin.y, specialMan.active(95) ? value * 2 : value, baseColor, darkColor);
         getScoreHidden(value);
     }
 

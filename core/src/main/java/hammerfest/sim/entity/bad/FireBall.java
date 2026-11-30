@@ -26,6 +26,12 @@ public class FireBall extends Bad {
     double summonTimer = 85;
     public boolean fl_summon = true;
 
+    /** endUpdate : body._rotation = ang ; la flamme (49 × 27 px) tourne avec la direction, son cadre aussi. */
+    @Override
+    protected double shownRotation() {
+        return ang;
+    }
+
     public FireBall() {
         super(BAD_LINKAGES[3]);
         fl_anim = false;

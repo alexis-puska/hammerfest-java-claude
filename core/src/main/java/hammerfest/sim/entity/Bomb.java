@@ -45,12 +45,12 @@ public abstract class Bomb extends Mover {
     }
 
     @Override
-    public double width() {
+    protected double baseWidth() {
         return 20 * scaleFactor;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return 20 * scaleFactor;
     }
 

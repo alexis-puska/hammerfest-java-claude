@@ -35,7 +35,8 @@ public class TitleScreen extends MenuScreen {
         root.add(t).expandY().bottom().padBottom(40).row();
 
         root.add(languages()).padBottom(8).row();
-        root.add(label(Tr.t("Flèches gauche / droite : langue"), "dim")).padBottom(14).row();
+        root.add(label(Tr.t("Flèches gauche / droite : langue"), "dim")).padBottom(4).row();
+        root.add(label(Tr.t("Version") + " " + hammerfest.Version.NAME, "dim")).padBottom(14).row();
         Label press = label(Tr.t("Entrée ou clic : commencer"), "accent");
         press.addAction(Actions.forever(Actions.sequence(Actions.alpha(0.3f, 0.8f), Actions.alpha(1f, 0.8f))));
         root.add(press).padBottom(16).row();

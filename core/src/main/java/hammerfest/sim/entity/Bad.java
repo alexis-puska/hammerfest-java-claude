@@ -68,12 +68,12 @@ public abstract class Bad extends Mover implements Freezable {
     }
 
     @Override
-    public double width() {
+    protected double baseWidth() {
         return 24 * scaleFactor;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return 26 * scaleFactor;
     }
 

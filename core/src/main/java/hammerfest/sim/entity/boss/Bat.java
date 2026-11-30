@@ -78,12 +78,12 @@ public class Bat extends Bad {
     }
 
     @Override
-    public double width() {
+    protected double baseWidth() {
         return 60;
     }
 
     @Override
-    public double height() {
+    protected double baseHeight() {
         return 50;
     }
 

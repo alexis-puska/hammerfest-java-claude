@@ -17,7 +17,7 @@ import hammerfest.save.AudioSettings;
 /**
  * Options : volume de la musique et des bruitages, musique coupée (aussi touche M, en jeu et dans les menus), langue des textes du jeu
  * (fr, en, es : messages, objets, quêtes et contrées d'origine). Réglages enregistrés dans save.json. Taille de la
- * fenêtre ×1 / ×2 (action immédiate, non enregistrée : le jeu s'ouvre toujours en ×2).
+ * fenêtre ×1 / ×2 (action immédiate, non enregistrée : le jeu s'ouvre toujours en ×2), tremblements de l'écran.
  */
 public class OptionsScreen extends MenuScreen {
 
@@ -117,9 +117,20 @@ public class OptionsScreen extends MenuScreen {
         note.setWrap(true);
         panel.add(note).width(560).left().padTop(6).row();
 
+        panel.add(label(Tr.t("Affichage"), "heading")).left().padTop(14).padBottom(8).row();
+        CheckBox shake = new CheckBox(Tr.t(" Tremblements de l'écran"), skin);
+        shake.getImageCell().padRight(6);
+        shake.setChecked(game.save.screenShake);
+        shake.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                game.save.screenShake = shake.isChecked();
+                game.persist();
+            }
+        });
+        panel.add(shake).left().padBottom(10).row();
         int maxScale = game.window.maxScale();
         if (maxScale > 0) {
-            panel.add(label(Tr.t("Affichage"), "heading")).left().padTop(14).padBottom(8).row();
             Table sizes = new Table();
             for (int scale = 1; scale <= WINDOW_SCALES; scale++) {
                 final int s = scale;

@@ -36,10 +36,14 @@ public class RenderFrame {
     public boolean exitArrow;
     /** Défilement vers le niveau suivant (Game.scrollCpt) : angle 0 à π/2, -1 sans défilement. */
     public float scroll = -1;
+    /** Genre de cette transition (Game.TRANSITION_*) : vers le bas, horizontale (1 droite, -1 gauche), fondu (2). */
+    public int scrollKind;
     /** Pointeur du tutoriel : x, y, rotation ; null = aucun. */
     public float[] pointer;
     /** Objet dont le nom est affiché en haut au centre (Game.itemNameId), -1 = aucun. */
     public int itemName = -1;
+    /** Opacité de ce nom (0 à 1, Game.itemNameAlpha). */
+    public float itemNameAlpha = 1;
     /** Téléporteurs allumés (World.Teleporter.on) : case de départ cx, cy de chacun ; null = aucun. */
     public int[] teleportersOn;
     /** Halos de lumière : x, y, rayon (coordonnées du jeu, sans le décalage de 10 px). */
@@ -55,6 +59,8 @@ public class RenderFrame {
     public static final int EXTRA_O1 = 1 << 27, EXTRA_O2 = 1 << 28;
     /** Bit de {@link #extras} d'un joueur qui porte la carotte d'Igor (Player.fl_carot : variante {@code <v>-carot}). */
     public static final int EXTRA_CAROT = 1 << 29;
+    /** Bit de {@link #extras} d'un joueur sous le talisman scorpide (objet 84) : nuages hammer_fx_clouds. */
+    public static final int EXTRA_CLOUDS = 1 << 30;
     /** Nombre d'entités dessinées derrière les joueurs, en tête de liste (Tuberculoz vaincu : DP_SPRITE_BACK_LAYER). */
     public int backEntities;
     /** Nombre de joueurs dans la liste des entités, juste après les {@link #backEntities} (les joueurs visibles). */
@@ -169,7 +175,9 @@ public class RenderFrame {
         f.darkness = (float) g.darkness;
         f.exitArrow = g.exitArrow;
         f.scroll = (float) g.scrollCpt;
+        f.scrollKind = g.scrollKind;
         f.itemName = g.itemNameId;
+        f.itemNameAlpha = (float) (g.itemNameAlpha / 100);
         if (g.world != null) {
             List<Integer> on = new ArrayList<>();
             for (hammerfest.sim.World.Teleporter t : g.world.teleporterList) {
@@ -291,6 +299,7 @@ public class RenderFrame {
             }
             f.xscales[i] = (float) (a.xscale / 100.0);
             f.scales[i] = (float) a.scaleFactor;
+            if (a instanceof Player && ((Player) a).fl_portalSuck) f.scales[i] = (float) (Math.abs(a.xscale) / 100.0); // aspiré
             f.rotations[i] = (float) a.rotation;
             f.alphas[i] = (float) (Math.max(a.minAlpha, a.alpha) / 100.0);
             int extra = 0;
@@ -299,7 +308,8 @@ public class RenderFrame {
                 extra = (p.skin & 0xff) | ((p.head & 0x7f) << 9) | (((p.currentWeapon + 1) & 0xff) << 16)
                         | (p.fl_chourou ? 1 << 24 : 0)
                         | (p.fl_carot ? EXTRA_CAROT : 0)
-                        | (p.specialMan.active(100) ? 1 << 25 : 0); // nuage de la poupée Guu
+                        | (p.specialMan.active(100) ? 1 << 25 : 0) // nuage de la poupée Guu
+                        | (p.specialMan.active(84) ? EXTRA_CLOUDS : 0);
                 if (p.fl_shield && !p.fl_kill && !(p.shieldTimer <= Const.SECOND * 3 && (g.cycle / 2) % 2 == 1)) {
                     shields.add((float) p.shieldX);
                     shields.add((float) p.shieldY);

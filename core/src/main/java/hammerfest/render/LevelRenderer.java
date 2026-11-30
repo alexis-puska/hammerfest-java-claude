@@ -53,6 +53,11 @@ public class LevelRenderer implements Disposable {
 
     /** Fond d'ambiance d'un objet spécial (hammer_special_bg) : {image, sous-image 1..n}, ou null. */
     public int[] specialBg;
+    /**
+     * Cycles depuis l'apparition du fond spécial : horloge de ses clips qui jouent seuls (orage : éclair blanc qui
+     * s'assombrit en 7 images puis s'arrête).
+     */
+    public long specialBgAge;
 
     /** Masquage demandé par le script du niveau (e_hide). */
     public boolean hideTiles, hideBorders;
@@ -138,9 +143,12 @@ public class LevelRenderer implements Disposable {
 
     private void drawBackground(SpriteBatch batch) {
         // View.attachSpecialBg : remplace le fond du niveau tant qu'il est affiché
-        if (specialBg != null && sprites != null
-                && sprites.draw(batch, "hammer_special_bg", specialBg[0], specialBg[1], X_OFFSET, 0, 1, 1, DOC_HEIGHT)) {
-            return;
+        if (specialBg != null && sprites != null) {
+            long clock = sprites.animClock;
+            sprites.animClock = specialBgAge;
+            boolean drawn = sprites.draw(batch, "hammer_special_bg", specialBg[0], specialBg[1], X_OFFSET, 0, 1, 1, DOC_HEIGHT);
+            sprites.animClock = clock;
+            if (drawn) return;
         }
         // View.attachBg : clip hammer_bg à x = xOffset, image skinBg
         if (drawHdBackground(batch, Math.max(1, level.skinBg))) return;

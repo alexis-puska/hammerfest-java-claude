@@ -105,6 +105,8 @@ public final class SwfLayout {
         String frame1Actions;
         /** Image 1 avec play() (0x06) sans stop() : le clip repart même si le code l'arrête juste après l'avoir attaché. */
         boolean playOnAttach;
+        /** Rotation par image faite par le script de l'image 1 (_rotation -= 8 : yeux en spirale de la fraise assommée). */
+        float spin;
         /** Liste d'affichage de chaque image : profondeur → objet placé. */
         final List<TreeMap<Integer, Placed>> frames = new ArrayList<>();
     }
@@ -290,7 +292,19 @@ public final class SwfLayout {
                         if (frame == 1 && (hasStop(hex) || hasGotoAndStop(hex))) s.stoppedAtStart = true;
                         if (frame == 1 && s.frame1Actions == null) s.frame1Actions = hex;
                         if (frame == 1 && hasOp(hex, 0x06) && !hasStop(hex)) s.playOnAttach = true;
-                        if (frame > 1 && s.jumpFrame == 0 && hex.contains("9f010001")) s.jumpFrame = frame; // GotoFrame2, play
+                        if (frame == 1) s.spin = scriptSpin(hex);
+                        if (frame > 1 && s.jumpFrame == 0 && hex.contains("9f010001")) { // GotoFrame2, play
+                            s.jumpFrame = frame;
+                            // gotoAndPlay(_currentframe - 1) : l'image précédente est rejouée (script à chaque image :
+                            // extendSequence, fonds spéciaux, « VITE ! ») au lieu de repartir de l'image 1
+                            if (hex.contains("07040000002296050007010000000b9f010001")) s.jumpTarget = frame - 1;
+                        }
+                        // ActionGotoFrame (0x81, image 0..n-1) suivi de Play (0x06) : gotoAndPlay(n) (chute d'Igor :
+                        // image 19 → 8, la chute boucle)
+                        if (frame > 1 && s.jumpFrame == 0 && hex.startsWith("810200") && hex.startsWith("06", 10)) {
+                            s.jumpFrame = frame;
+                            s.jumpTarget = Integer.parseInt(hex.substring(8, 10) + hex.substring(6, 8), 16) + 1;
+                        }
                         // ActionGoToLabel (0x8C) suivi de Play (0x06) : gotoAndPlay("étiquette")
                         if (frame > 1 && s.jumpFrame == 0 && hex.startsWith("8c")) {
                             int len = Integer.parseInt(hex.substring(4, 6) + hex.substring(2, 4), 16);
@@ -561,7 +575,9 @@ public final class SwfLayout {
     static final Set<String> LOOP_CLIPS = Set.of("hammer_item_score", "hammer_item_special",
             // flamme de la torche (décor), boules de feu (clip « skin » de 10 images qui tourne en boucle)
             "torch", "hammer_shoot_fireball", "hammer_shoot_boss_fireball", "hammer_shoot_firerain",
-            "hammer_shoot_player_fireball");
+            "hammer_shoot_player_fireball",
+            // fonds spéciaux (FxManager.attachBg) : orage (éclair blanc qui s'assombrit puis s'arrête), orange, boule de feu
+            "hammer_special_bg");
 
     /** Nombre d'images figées qui ont reçu des couches animées (compte rendu). */
     int layerCount;
@@ -573,7 +589,9 @@ public final class SwfLayout {
             // lettres EXTEND du bandeau (visibles une fois ramassées) ; « * » = préfixe
             "hammer_interf_game", List.of("letter*"),
             // ballon géant (objet 3) : ballon « b » tourné par script (b._rotation += 3) ; reflet resté dans l'image
-            "hammer_supa_ball", List.of("b"));
+            "hammer_supa_ball", List.of("b"),
+            // nuages du talisman scorpide (objet 84) : deux bandes que le script du clip fait défiler
+            "hammer_fx_clouds", List.of("$c0", "$c1"));
 
     /** XML d'origine où lire les parties quand la mise en page vient de l'XML figé (enfants retirés). */
     SwfLayout partsSource;
@@ -652,7 +670,8 @@ public final class SwfLayout {
     /** Symboles dont les images figées peuvent contenir des couches animées : ennemis, et objets (brioche dorée…). */
     static final String LAYER_PREFIX = "hammer_bad_";
     // hammer_pod : socles des téléporteurs, boucle 1629 (éteint) ou 1633 (allumé) par-dessus la partie fixe
-    static final Set<String> LAYER_SYMBOLS = Set.of("hammer_item_score", "hammer_item_special", "hammer_pod");
+    static final Set<String> LAYER_SYMBOLS = Set.of("hammer_item_score", "hammer_item_special", "hammer_pod",
+            "hammer_special_bg"); // étoiles du fond BG_STAR (3171) devant sa partie fixe
 
     static boolean hasLayers(String symbol) {
         return symbol.startsWith(LAYER_PREFIX) || LAYER_SYMBOLS.contains(symbol) || decorNames().contains(symbol);
@@ -683,11 +702,40 @@ public final class SwfLayout {
         return decorNames;
     }
 
+    /**
+     * Cadre de chaque image (pixels, repère du clip) : {xMin, yMin, xMax, yMax} à la suite, image par image, pour
+     * _width / _height (collisions, Entity.hitBound) ; sans l'enfant devenu sous-clip ({@code subChildren}), ajouté par la
+     * simulation à son image courante. Enfants animés comptés sur toutes leurs images ; image vide : 0 partout.
+     */
+    float[] frameBoxes(Sprite s, List<Placed> subChildren) {
+        float[] box = new float[s.frames.size() * 4];
+        for (int f = 0; f < s.frames.size(); f++) {
+            Placed skip = subChildren != null && f < subChildren.size() ? subChildren.get(f) : null;
+            Rect r = new Rect();
+            for (Placed p : s.frames.get(f).values()) if (p != skip) r.add(bounds(p.id), p.matrix);
+            if (r.isEmpty()) continue;
+            box[f * 4] = round1(r.xMin / TWIPS);
+            box[f * 4 + 1] = round1(r.yMin / TWIPS);
+            box[f * 4 + 2] = round1(r.xMax / TWIPS);
+            box[f * 4 + 3] = round1(r.yMax / TWIPS);
+        }
+        return box;
+    }
+
+    static float round1(double v) {
+        return Math.round(v * 10) / 10f;
+    }
+
     /** Couche animée trouvée dans une image figée. */
     static final class LayerSpec {
         int id;
         Matrix m;
         boolean under;
+        /**
+         * Partie fixe de l'image dessinée par-dessus (profondeur plus grande) : la couche peut y être cachée (plante
+         * du tuyau de Mario, dans son tuyau tant que le décor est arrêté) ; PackSprites la retire alors.
+         */
+        boolean covered;
         /** Enfant affiché à la demande (balle de la fraise) : nom de la partie, null = couche toujours dessinée. */
         String part;
         /** Teinte en aplat (multiplicateurs de couleur à 0) : couleur 0xRRGGBB et opacité, -1 = aucune. */
@@ -777,6 +825,19 @@ public final class SwfLayout {
         }
     }
 
+    /**
+     * Rotation par image du script « _rotation = _rotation ± k » (SetProperty("", 10, GetProperty("", 10) ± k), 10 =
+     * _rotation), seul script de ce genre des SWF ; 0 s'il n'y en a pas.
+     */
+    static float scriptSpin(String hex) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("0800070a0000000800070a00000022960500(07)([0-9a-f]{8})(0b|47)23").matcher(hex);
+        if (!m.find()) return 0;
+        String v = m.group(2);
+        int k = Integer.parseInt(v.substring(6, 8) + v.substring(4, 6) + v.substring(2, 4) + v.substring(0, 2), 16);
+        return "0b".equals(m.group(3)) ? -k : k;
+    }
+
     /** Clip animé qui joue seul (plusieurs images, pas de stop() d'entrée). */
     boolean playsAlone(int id) {
         Sprite s = sprites.get(id);
@@ -791,11 +852,12 @@ public final class SwfLayout {
     /** @param skipSub le sous-clip « sub » est arrêté par le script : il reste dans l'image fixe */
     List<LayerSpec> layersOf(TreeMap<Integer, Placed> frame, boolean skipSub) {
         List<LayerSpec> out = new ArrayList<>();
-        int minStatic = Integer.MAX_VALUE;
+        int minStatic = Integer.MAX_VALUE, maxStatic = Integer.MIN_VALUE;
         for (Map.Entry<Integer, Placed> d : frame.entrySet()) {
             Placed p = d.getValue();
             if (playsAlone(p.id) && !(skipSub && "sub".equals(p.name))) continue;
             minStatic = Math.min(minStatic, d.getKey());
+            maxStatic = Math.max(maxStatic, d.getKey());
         }
         for (Map.Entry<Integer, Placed> d : frame.entrySet()) {
             Placed p = d.getValue();
@@ -805,9 +867,12 @@ public final class SwfLayout {
                 l.id = p.id;
                 l.m = p.matrix;
                 l.under = d.getKey() < minStatic;
+                l.covered = !l.under && d.getKey() < maxStatic;
                 out.add(l);
             } else {
+                int from = out.size();
                 nestedLayers(p.id, p.matrix, d.getKey() < minStatic, 1, out);
+                for (int i = from; i < out.size(); i++) out.get(i).covered = !out.get(i).under && d.getKey() < maxStatic;
             }
         }
         return out;
@@ -864,7 +929,29 @@ public final class SwfLayout {
                 if (!l.isEmpty()) out.computeIfAbsent(target, k -> new TreeMap<>()).put(tf, l);
             }
         }
+        playerLayers(out);
         return out;
+    }
+
+    /**
+     * Couches animées des sous-clips du joueur, image par image (lus par l'Animator, de plusieurs images) : étoiles
+     * d'Igor assommé (fin de 701), larmes (802). Aussi pour les variantes (build avec onlySymbol = hammer_player).
+     */
+    void playerLayers(Map<Integer, Map<Integer, List<LayerSpec>>> out) {
+        Integer sid = exports.get("hammer_player");
+        if (sid == null || !sprites.containsKey(sid)) return;
+        Set<Integer> done = new HashSet<>();
+        for (TreeMap<Integer, Placed> frame : sprites.get(sid).frames) {
+            for (Placed p : frame.values()) {
+                if (!"sub".equals(p.name) || !sprites.containsKey(p.id) || !done.add(p.id)) continue;
+                List<TreeMap<Integer, Placed>> subFrames = sprites.get(p.id).frames;
+                if (subFrames.size() == 1) continue; // déjà traité comme image figée
+                for (int f = 0; f < subFrames.size(); f++) {
+                    List<LayerSpec> l = layersOf(subFrames.get(f));
+                    if (!l.isEmpty()) out.computeIfAbsent(p.id, k -> new TreeMap<>()).put(f, l);
+                }
+            }
+        }
     }
 
     /** Enfant unique de l'image, clip de plusieurs images non arrêté par script ; null sinon. */
@@ -921,7 +1008,8 @@ public final class SwfLayout {
         // Clips joués en boucle par un parent de LOOP_CLIPS : leurs propres enfants animés jouent aussi tout seuls
         // (pièce qui rebondit une fois puis tourne sur elle-même : 2905 s'arrête, son enfant 2904 continue)
         Set<Integer> loopTargets = new HashSet<>();
-        Map<Integer, Map<Integer, List<LayerSpec>>> layers = onlySymbol == null ? enemyLayers() : Map.of();
+        Map<Integer, Map<Integer, List<LayerSpec>>> layers = onlySymbol == null ? enemyLayers() : new TreeMap<>();
+        if ("hammer_player".equals(onlySymbol)) playerLayers(layers); // variantes du joueur
         if (onlySymbol == null) {
             toggleLayers(layers);
             colorLayers(layers);
@@ -958,9 +1046,11 @@ public final class SwfLayout {
             clip.stopFrames = new ArrayList<>(s.stopFrames);
             clip.removeFrame = s.removeFrame;
             clip.playOnAttach = s.playOnAttach;
+            if (s.spin != 0) clip.spin = s.spin;
             if (blankFrames.containsKey(id)) clip.blankFrames = new ArrayList<>(blankFrames.get(id));
             clip.loopLength = s.jumpFrame > 0 ? s.jumpFrame - 1 : 0;
             if (s.jumpLabel != null && s.labels.containsKey(s.jumpLabel)) clip.loopStart = s.labels.get(s.jumpLabel);
+            else if (s.jumpFrame > 0 && s.jumpTarget > 1) clip.loopStart = s.jumpTarget;
             Rect r = bounds(id);
             if (!r.isEmpty()) {
                 clip.x = (float) (r.xMin / TWIPS);
@@ -971,10 +1061,13 @@ public final class SwfLayout {
             boolean anySub = false;
             String subName = childName.getOrDefault(id, "sub");
             List<SpriteLibrary.Placement> subs = new ArrayList<>();
+            List<Placed> subChildren = new ArrayList<>(); // enfant devenu le sous-clip de chaque image, null sinon
             for (TreeMap<Integer, Placed> frame : s.frames) {
                 SpriteLibrary.Placement pl = null;
+                Placed subChild = null;
                 for (Placed p : frame.values()) {
                     if (subName.equals(p.name) && sprites.containsKey(p.id)) {
+                        subChild = p;
                         pl = new SpriteLibrary.Placement();
                         Placed w = wrappedLoop(p.id);
                         Matrix m = w == null ? p.matrix : compose(p.matrix, w.matrix);
@@ -1007,6 +1100,7 @@ public final class SwfLayout {
                 if (pl == null && (loopers.contains(id) || loopTargets.contains(id))) {
                     Placed loop = loopChild(frame);
                     if (loop != null) { // clip animé qui joue tout seul (pièce qui rebondit…)
+                        subChild = loop;
                         pl = new SpriteLibrary.Placement();
                         pl.id = loop.id;
                         pl.a = (float) loop.matrix.a;
@@ -1020,9 +1114,11 @@ public final class SwfLayout {
                     }
                 }
                 subs.add(pl);
+                subChildren.add(subChild);
             }
             if (anySub) clip.subs = subs;
             else clip.subs = new ArrayList<>();
+            clip.box = frameBoxes(s, anySub ? subChildren : null);
             Map<Integer, List<LayerSpec>> ls = layers.get(id);
             if (ls != null) {
                 clip.layers = new ArrayList<>();
@@ -1044,6 +1140,7 @@ public final class SwfLayout {
                         p.ty = (float) (ly.m.ty / TWIPS);
                         p.loop = true;
                         p.under = ly.under;
+                        if (ly.covered) p.covered = true;
                         p.part = ly.part;
                         if (ly.tintRgb >= 0) { // couche teintée (rayons d'arme)
                             p.tintRgb = ly.tintRgb;
@@ -1075,26 +1172,56 @@ public final class SwfLayout {
         for (Map.Entry<Integer, SpriteLibrary.Clip> e : lib.clips.entrySet()) {
             File dir = dirs.get(e.getKey());
             if (dir == null) continue;
-            File png = new File(dir, "1.png");
-            if (!png.exists()) continue;
-            BufferedImage img = ImageIO.read(png);
+            int[] size = commonSize(dir);
+            if (size == null) continue;
             checked++;
             SpriteLibrary.Clip c = e.getValue();
-            if (Math.abs(img.getWidth() - c.w) > 2 || Math.abs(img.getHeight() - c.h) > 2) {
+            if (Math.abs(size[0] - c.w) > 2 || Math.abs(size[1] - c.h) > 2) {
                 bad++;
                 if (bad <= 15) {
                     System.out.printf("  écart clip %d : png %dx%d, calculé %.1fx%.1f (recalé)%n",
-                            e.getKey(), img.getWidth(), img.getHeight(), c.w, c.h);
+                            e.getKey(), size[0], size[1], c.w, c.h);
                 }
             }
             // Le PNG fait foi : marge des filtres (glow/blur) répartie de part et d'autre du cadre calculé.
-            c.x -= (img.getWidth() - c.w) / 2f;
-            c.y -= (img.getHeight() - c.h) / 2f;
-            c.w = img.getWidth();
-            c.h = img.getHeight();
+            c.x -= (size[0] - c.w) / 2f;
+            c.y -= (size[1] - c.h) / 2f;
+            c.w = size[0];
+            c.h = size[1];
         }
         System.out.println("  vérification : " + (checked - bad) + "/" + checked + " cadres conformes (±2 px)");
         return checked;
+    }
+
+    /**
+     * Taille des images d'un clip exporté (lue dans l'en-tête des PNG) : celle de l'image 1, sauf si FFDec l'a rognée
+     * seule (yeux de la boule de feu : 16x11, les 59 autres 25x23) : la taille de plus de la moitié des images ; null
+     * sans image.
+     */
+    static int[] commonSize(File dir) throws Exception {
+        File[] pngs = dir.listFiles((d, n) -> n.endsWith(".png"));
+        if (pngs == null || pngs.length == 0 || !new File(dir, "1.png").exists()) return null;
+        Map<Long, Integer> counts = new HashMap<>();
+        long first = -1;
+        for (File f : pngs) {
+            try (javax.imageio.stream.ImageInputStream in = ImageIO.createImageInputStream(f)) {
+                java.util.Iterator<javax.imageio.ImageReader> it = ImageIO.getImageReaders(in);
+                if (!it.hasNext()) continue;
+                javax.imageio.ImageReader r = it.next();
+                r.setInput(in);
+                long key = ((long) r.getWidth(0) << 32) | r.getHeight(0);
+                r.dispose();
+                counts.merge(key, 1, Integer::sum);
+                if (f.getName().equals("1.png")) first = key;
+            }
+        }
+        long best = first;
+        if (counts.getOrDefault(first, 0) == 1) {
+            for (Map.Entry<Long, Integer> e : counts.entrySet()) {
+                if (e.getValue() * 2 > pngs.length) best = e.getKey();
+            }
+        }
+        return best < 0 ? null : new int[]{(int) (best >>> 32), (int) (best & 0xffffffffL)};
     }
 
     // ------------------------------------------------------------------ utilitaires

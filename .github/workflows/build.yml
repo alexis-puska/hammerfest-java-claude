@@ -1,5 +1,6 @@
 # Compile, teste et empaquette le jeu à chaque push et à chaque PR sur main.
-#  - PR : Hammerfest.jar et Hammerfest-windows.zip en artefacts du run (rien n'est publié).
+#  - PR : Hammerfest.jar et Hammerfest-<version>-windows.zip en artefacts du run (rien n'est publié).
+#  - version : projectVersion de gradle.properties (affichée aussi sur l'écran titre du jeu).
 #  - push sur main : en plus, publication dans la pré-release glissante « latest » (liens du README).
 name: build
 
@@ -36,14 +37,16 @@ jobs:
       - name: Nom des artefacts
         id: meta
         shell: bash
-        run: echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "version=$(grep '^projectVersion=' gradle.properties | cut -d= -f2 | tr -d '\r ')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hammerfest-${{ steps.meta.outputs.sha }}
+          name: hammerfest-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.sha }}
           path: |
             dist/Hammerfest.jar
-            dist/Hammerfest-windows.zip
+            dist/Hammerfest-${{ steps.meta.outputs.version }}-windows.zip
           if-no-files-found: error
 
       - name: Publier la release « latest »
@@ -52,18 +55,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           git tag -f latest
           git push -f origin latest
-          NOTES="Version reconstruite automatiquement depuis main, commit ${GITHUB_SHA::7} :
+          ZIP="Hammerfest-${VERSION}-windows.zip"
+          NOTES="Version ${VERSION}, reconstruite automatiquement depuis main, commit ${GITHUB_SHA::7} :
 
           ${COMMIT_MSG}
 
-          - **Hammerfest-windows.zip** : Windows, sans Java à installer (dézipper puis lancer Hammerfest.exe).
+          - **${ZIP}** : Windows, sans Java à installer (dézipper puis lancer Hammerfest.exe).
           - **Hammerfest.jar** : toutes plateformes, Java 17+ requis (double-clic ou \`java -jar Hammerfest.jar\`)."
           if ! gh release view latest >/dev/null 2>&1; then
-            gh release create latest --prerelease --title "Dernière version (main)" --notes "$NOTES"
+            gh release create latest --prerelease --title "Version ${VERSION} (main)" --notes "$NOTES"
           else
-            gh release edit latest --prerelease --title "Dernière version (main)" --notes "$NOTES"
+            gh release edit latest --prerelease --title "Version ${VERSION} (main)" --notes "$NOTES"
           fi
-          gh release upload latest dist/Hammerfest-windows.zip dist/Hammerfest.jar --clobber
+          # zips Windows des versions précédentes retirés de la release (leur nom change avec la version)
+          gh release view latest --json assets -q '.assets[].name' | grep -E '^Hammerfest.*-windows[.]zip$' |
+            grep -vxF "$ZIP" | while read -r old; do gh release delete-asset latest "$old" -y; done || true
+          gh release upload latest "dist/$ZIP" dist/Hammerfest.jar --clobber

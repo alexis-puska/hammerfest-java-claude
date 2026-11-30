@@ -10,3 +10,18 @@ dependencies {
   // Jeu en ligne : TCP (lobby, demandes de connexion) et UDP (découverte, entrées) — paquet hammerfest.net
   api "com.esotericsoftware:kryonet:$kryonetVersion"
 }
+
+// Numéro de version du jeu (projectVersion de gradle.properties), lu par hammerfest.Version : écran titre, fenêtre.
+// Généré dans build/generated/version/hammerfest/version.txt, ajouté aux ressources (jar, lwjgl3:run, tests).
+def versionDir = layout.buildDirectory.dir('generated/version')
+tasks.register('writeVersion') {
+  def v = projectVersion
+  inputs.property('version', v)
+  outputs.dir(versionDir)
+  doLast {
+    def f = versionDir.get().file('hammerfest/version.txt').asFile
+    f.parentFile.mkdirs()
+    f.text = v
+  }
+}
+sourceSets.main.resources.srcDir(tasks.named('writeVersion'))

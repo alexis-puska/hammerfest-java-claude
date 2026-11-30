@@ -3,6 +3,10 @@ package hammerfest.sim;
 /** Constantes de jeu reprises de {@code Data.mt} (valeurs d'origine, 32 cycles par seconde). */
 public final class Const {
 
+    /** Couleurs des joueurs (Data.BASE_COLORS : texte des points gagnés) et de leur contour (Data.DARK_COLORS). */
+    public static final int[] BASE_COLORS = {0xffffff, 0xf4e093, 0x5555ff, 0xfbb64f};
+    public static final int[] DARK_COLORS = {0x70658d, 0xd54000, 0x0, 0x0};
+
     public static final int GAME_WIDTH = 400;
     public static final int GAME_HEIGHT = 500;
     public static final int LEVEL_WIDTH = 20;
@@ -132,6 +136,8 @@ public final class Const {
     public static final double SHIELD_DURATION = SECOND * 5;
     /** Data.SCROLL_SPEED : incrément par cycle de l'angle du défilement entre deux niveaux (0 à π/2, sinus). */
     public static final double SCROLL_SPEED = 0.04;
+    /** Data.FADE_SPEED : baisse par cycle de l'opacité (sur 100) de la vue quittée, fondu de changement de dimension. */
+    public static final double FADE_SPEED = 8;
     public static final double WEAPON_DURATION = SECOND * 30;
     public static final double SUPA_DURATION = SECOND * 30;
     public static final int BAT_LEVEL = 100;

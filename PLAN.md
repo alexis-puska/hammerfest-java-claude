@@ -26,7 +26,9 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
   qu'à la conversion (`./gradlew tools:convertData`).
 - **Simulation** : `core/.../sim`, sans dépendance libGDX, à pas fixe de **32 cycles/s** (`Data.SECOND = 32`, `tmod = 1`),
   déterministe (RNG à graine). Les clips Flash qui jouent seuls (effets, décors, boucles) suivent la cadence du
-  SWF d'origine, **40 images/s** (`Const.CLIP_FRAMES_PER_CYCLE`, `Const.clipAge`). Toutes les entrées passent par `InputFrame` (1 octet de bits), en solo comme en multi.
+  SWF d'origine, **40 images/s** (`Const.CLIP_FRAMES_PER_CYCLE`, `Const.clipAge`) ; les effets attachés par
+  `FxManager.attachFx` avancent eux d'une image par cycle (`Animation.update` fait `nextFrame()`, qui arrête la lecture
+  automatique : `FxPlayer`), sauf ceux attachés directement (`FxPlayer.SELF_PLAYING`). Toutes les entrées passent par `InputFrame` (1 octet de bits), en solo comme en multi.
 - **Rendu** : `GameView` dessine uniquement à partir d'un `RenderFrame` (liste de dessin générique), en solo comme en
   ligne. Les sprites viennent de l'export FFDec des SWF d'origine, rejoués avec les matrices Flash.
 - **Au lancement** : écran titre puis menus, jamais directement en partie.
@@ -41,7 +43,7 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
 - `./gradlew build` : compiler et lancer les tests.
 - `./gradlew lwjgl3:dist` : jar unique `dist/Hammerfest.jar` (Java 17 requis).
 - `./gradlew lwjgl3:packageWindows` : application autonome sans Java installé (jpackage + jlink) :
-  `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-windows.zip` (zip sans sauvegarde ; la sauvegarde de l'exe,
+  `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-<version>-windows.zip` (version : `projectVersion`) (zip sans sauvegarde ; la sauvegarde de l'exe,
   `dist/Hammerfest/app/save.json`, est conservée d'une reconstruction à l'autre).
 - CI GitHub Actions (`.github/workflows/build.yml`, runner Windows) : `build` + `lwjgl3:packageWindows` à chaque PR
   et push sur `main`, fichiers joints au run ; un push sur `main` les publie dans la pré-release glissante `latest`
@@ -102,6 +104,22 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - parties à la demande (`toggleLayers`, `Placement.part`) : balle de la fraise, morceaux o1/o2 du tas de la framboise ;
      parties dessinées à part non figées (`partClips` : yeux de la boule de feu, 60 images) ; ballon géant (« b » tourné) ;
    - décor e_mc p="0" dont l'image 1 fait play() : relancé (`Clip.playOnAttach`, levier des enfers qui s'allume).
+   - sauts de script : gotoAndPlay(n) (`ActionGotoFrame` + Play : chute d'Igor 19 → 8, l'Animator suit ces sauts par
+     `FrameSource.enterFrame`), gotoAndPlay(_currentframe - 1) (l'image précédente est rejouée : `extendSequence`,
+     fonds spéciaux) ; rotation par script `_rotation ± k` (`Clip.spin` : yeux en spirale de la fraise assommée).
+   - couches recouvertes (`Placement.covered`, partie fixe à une profondeur plus grande) : si moins de 15 % de la couche
+     se voit dans l'image figée, elle y reste et n'est pas redessinée (`PackSprites.HIDDEN_LAYER` : plante du tuyau de
+     Mario, cachée tant que le décor est arrêté) ; couches des sous-clips du joueur (`SwfLayout.playerLayers` :
+     étoiles d'Igor assommé, larmes), aussi dans les variantes ; fonds spéciaux en boucle et en couches (orage).
+   - cadres des images (`Clip.box`, `SwfLayout.frameBoxes`, depuis les formes vectorielles, sans le sous-clip) :
+     tailles de collision. Entity.hitBound d'origine utilise _width / _height, la taille du dessin affiché ; le portage
+     la calcule à chaque image (`SpriteLibrary.clipSize` : image de l'état + sous-clip à son image, déformé par
+     sub._xscale…), à l'échelle et à la rotation de l'entité (`Animator.width/height` ; flamme de la boule de feu
+     tournée avec sa direction). Sans images (tests) : anciennes tailles fixes (`baseWidth/baseHeight`). Tuberculoz
+     garde ses rayons (getClose), les super-objets leur rayon.
+   - cadre d'un clip : taille de l'image 1, sauf si FFDec l'a rognée seule (`SwfLayout.commonSize` : yeux de la boule
+     de feu, 16x11 contre 25x23 pour les 59 autres, qui louchaient).
+   - variantes du joueur seules : `./gradlew tools:packSprites -Plibs=none -Pvariants=all` (ou `-Pvariants=igor,sandy`).
    - audits des animations (original contre portage) : `node tools/audit/items-audit.js` (objets) et `node tools/audit/decors-audit.js` (décors), arguments dans l'en-tête des scripts.
    - audit des effets visuels (chaque appel `fxMan.*` de l'original contre `game.fx`/`particles`/`explosion`/`shine`/`dust`… du portage) : `node tools/audit/fx-audit.js original_sources/hammerfest-master/class/hammer core/src/main/java/hammerfest/sim build/check/audit-fx.md` (0 absent ; écarts justifiés listés dans le script).
 6. Images de l'écran Commandes : `./tools/ui/pad-images.sh` (ImageMagick) → `assets/ui`.
@@ -135,7 +153,8 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
 Écran titre → menu principal (souris, clavier, manette) : **Jouer** (mode, options débloquées par les quêtes, terrain
 de SoccerFest), **Partie multi**, **Frigo**, **Quêtes** (76, validées automatiquement d'après le frigo),
 **Statistiques**, **Profil** (nom de 3 à 16 caractères, obligatoire pour le multi), **Commandes**, **Options** (volumes
-musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.AudioSettings`), **Quitter**. Langue
+musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.AudioSettings` ; tremblements de
+l'écran, `SaveData.screenShake`), **Quitter**. Langue
 choisie aussi sur l'écran titre (`HammerfestGame.setLanguage` : données et quêtes rechargées). Menus du portage traduits
 (`ui.Tr.t("texte français")`, table `data/lang/ui.json` en/es ; `TrTest` vérifie qu'aucun texte ne manque).
 Récapitulatif en fin de partie (objets rangés au frigo, quêtes terminées). Polices : Franklin Gothic Heavy (jeu),
@@ -168,8 +187,10 @@ agrandie.
 
 - **Niveaux et données** : 17 sets décodés (`tools/PersistCodec`), rendu des niveaux (fond `hammer_bg`, dalles, colonnes, ombres sous les dalles (sauf Apprentissage),
   défilement entre deux niveaux (`Game.scrollCpt`, 40 cycles, partie verrouillée, script du
-  nouveau niveau lu une 1re fois avant : dalles masquées, décors ; seulement à la sortie par le bas de
-  l'écran, pas aux téléporteurs, portes, parapluies ni changements de dimension),
+  nouveau niveau lu une 1re fois avant : dalles masquées, décors ; à la sortie par le bas de l'écran, pas aux
+  téléporteurs, portes ni parapluies), changements de dimension (`Game.switchDimension` : défilement horizontal du
+  côté du portail pris, ou fondu si l'on arrive au départ du niveau, `Game.scrollKind` ; joueurs placés au portail
+  d'arrivée à la fin, `onRestore` ; vortex ouvert par script : joueurs aspirés et rétrécis avant, `Game.nextLink`),
   champs/rayons, téléporteurs allumés près du joueur : `Player.showTeleporters`, `RenderFrame.teleportersOn`), scripts de niveau (`sim/ScriptEngine` : tous les déclencheurs, actions et codes 0-15),
   décors animés, obscurité et halos (joueur, bougie, torches), inversion de l'écran, miroir, niveaux visités.
 - **Joueur** : déplacement, sauts, bombes et armes (classique, noire, bleue, verte, rouge, répulsive, tirs), coup de
@@ -185,8 +206,10 @@ agrandie.
   (niveau, joueurs ; en ligne : joueur connecté et comment quitter), parchemin des messages, nom de la contrée,
   alertes (« VITE ! », boss…), carte (C), pause avec aide, musique et bruitages, particules ; effets d'origine
   (`FxPlayer` : échelle, rotation, alpha, fusion overlay ; reflet `shine`, poussière `dust`, gouttes de pluie),
-  flèche « niveau suivant » (`Game.exitArrow`), flèche d'entrée, pointeur du tutoriel, messages « Clé requise » /
-  « Utilise », nuage de la poupée Guu.
+  flèche « niveau suivant » (`Game.exitArrow`), flèche d'entrée (5 rebonds), pointeur du tutoriel, messages « Clé
+  requise » / « Utilise », nuage de la poupée Guu, nuages du talisman scorpide ; points gagnés (clip popScore : couleur
+  et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
+  maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
 - **Frigo, quêtes, statistiques** : `Profile.applyResult` en fin de partie (Apprentissage exclu).
 
 ## Multijoueur en ligne

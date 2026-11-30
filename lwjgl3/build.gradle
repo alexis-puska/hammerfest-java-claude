@@ -42,12 +42,13 @@ tasks.register('dist', Copy) {
 }
 
 // Application autonome Windows (sans Java installé) : ./gradlew lwjgl3:packageWindows
-//  -> dist/Hammerfest/Hammerfest.exe (+ mini-Java jlink réduit aux modules utiles) et dist/Hammerfest-windows.zip.
+//  -> dist/Hammerfest/Hammerfest.exe (+ mini-Java jlink réduit aux modules utiles) et dist/Hammerfest-<version>-windows.zip
+//     (version : projectVersion de gradle.properties).
 // jpackage (JDK 14+) ne met pas Java « dans » le jar : il produit un dossier exe + runtime. Type app-image :
 // pas besoin de WiX (nécessaire seulement pour un installateur .exe/.msi).
 tasks.register('packageWindows') {
   group = 'hammerfest'
-  description = 'Application Windows autonome (exe + Java embarqué) dans dist/Hammerfest et dist/Hammerfest-windows.zip'
+  description = 'Application Windows autonome (exe + Java embarqué) dans dist/Hammerfest et dist/Hammerfest-<version>-windows.zip'
   dependsOn 'dist'
   doLast {
     def jdkBin = new File(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }.get().executablePath.asFile.parentFile.absolutePath)
@@ -78,8 +79,9 @@ tasks.register('packageWindows') {
           '--jlink-options', '--strip-debug --no-header-files --no-man-pages --compress=2',
           '--java-options', '-Dfile.encoding=UTF-8'
     }
-    def zip = new File(out, 'Hammerfest-windows.zip')
-    project.delete(zip)
+    def zip = new File(out, "Hammerfest-${projectVersion}-windows.zip")
+    // zips précédents (autres versions) retirés : dist/ n'en garde qu'un
+    project.delete(out.listFiles().findAll { it.name.startsWith('Hammerfest') && it.name.endsWith('-windows.zip') })
     ant.zip(destfile: zip.absolutePath) { fileset(dir: out.absolutePath, includes: 'Hammerfest/**') }
     if (savedSave.exists()) project.copy { from savedSave; into new File(image, 'app') }
   }
