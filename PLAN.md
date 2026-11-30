@@ -241,6 +241,19 @@ agrandie.
   comprises ; variantes « sans arme » (cadenas sur l'écharpe) et têtes de SoccerFest (couronne du buteur, tête
   basse contre son camp), exportées et assemblées le 24/11.
 - **Fin de portage** : retirer les touches 1 (saut de niveau) et 2 (vie en plus) des tests manuels.
+- **En réserve : borne d'arcade RetroPie sur Raspberry Pi 3** (mis de côté le 01/12 : borne pas accessible,
+  RetroPie ancien). Constats :
+  - garder LWJGL3 (natives Linux ARM 32 et 64 bits déjà dans le jar), X démarré par `xinit` depuis un script des
+    Ports RetroPie, option `--fullscreen` du lanceur, paquet `lwjgl3:packageRaspberryPi` (tar.gz, Java ARM embarqué,
+    scripts en LF, `install-retropie.sh` qui crée le lanceur des Ports et autorise `xinit` depuis la console) ;
+  - **mémoire graphique, bloquant sur Pi 3** : 1 Go de RAM partagée, textures prises dans la réserve CMA du
+    VideoCore IV (256 Mo par défaut, 384-512 Mo au plus) ; le jeu charge au départ anims (27 pages, 424 Mo en
+    RGBA) et gfx (25 pages, 388 Mo), soit ≈ 840 Mo, à cause des atlas ×2 (ending : 276 Mo à la fin du jeu) ;
+  - solution retenue : paquet Pi avec atlas à 100 % (≈ 4 fois moins, environ 200-250 Mo, à mesurer) sans fonds ni
+    dalles HD, réserve graphique d'au moins 384 Mo ; en secours textures RGBA4444 ou pages chargées à la demande ;
+  - à demander avant de s'y mettre : système de la borne (image RetroPie 32 bits ou Raspberry Pi OS 64 bits),
+    résolution de l'écran, sorties de `vcgencmd get_mem gpu` et `dmesg | grep -i cma` ; fluidité à vérifier sur
+    la borne (journal `hammerfest-erreur.log`).
 
 ## Vérification
 
