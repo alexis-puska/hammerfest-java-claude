@@ -175,6 +175,10 @@ public class OnlineClientScreen extends ScreenAdapter {
             f.scroll = previous.scroll + (current.scroll - previous.scroll) * a;
         }
         applyPrediction(f);
+        // bulles de bouclier, glaçons et icônes ninja : suivent leur entité interpolée ou prédite
+        f.shields = RenderFrame.follow(current, f, current.shields, current.shieldIds, 3);
+        f.ice = RenderFrame.follow(current, f, current.ice, current.iceIds, 4);
+        f.ninja = RenderFrame.follow(current, f, current.ninja, current.ninjaIds, 3);
         f.grid = null;
         f.eventNames = null; // événements déjà traités à la réception
         return f;

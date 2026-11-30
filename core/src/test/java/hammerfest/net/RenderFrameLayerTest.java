@@ -15,7 +15,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Ordre de dessin : glaçon d'un ennemi gelé (DP_BADS) sous les bombes (DP_BOMBS). */
+/** Glaçon d'un ennemi gelé : dessiné sous les bombes (DP_BADS sous DP_BOMBS), attaché à son ennemi en ligne. */
 class RenderFrameLayerTest {
 
     @Test
@@ -43,5 +43,21 @@ class RenderFrameLayerTest {
         for (int i = 0; i < f.ids.length; i++) if (f.ids[i] == bombs.get(0).uniqId) bomb = i;
         assertEquals(bomb, f.bombEntities, "glaçon dessiné juste avant la bombe");
         assertTrue(f.bombEntities > f.playerEntities, "après le joueur et l'ennemi");
+
+        // en ligne : le glaçon porte l'identifiant de son ennemi et suit sa position interpolée
+        Bad bad = (Bad) g.getList(Const.BAD).get(0);
+        assertArrayEquals(new int[]{bad.uniqId}, f.iceIds);
+        int i = -1;
+        for (int k = 0; k < f.ids.length; k++) if (f.ids[k] == bad.uniqId) i = k;
+        RenderFrame shown = new RenderFrame();
+        shown.xs = f.xs.clone();
+        shown.ys = f.ys.clone();
+        shown.xs[i] += 3;
+        shown.ys[i] -= 2;
+        float[] ice = RenderFrame.follow(f, shown, f.ice, f.iceIds, 4);
+        assertEquals(f.ice[0] + 3, ice[0], 1e-4);
+        assertEquals(f.ice[1] - 2, ice[1], 1e-4);
+        assertEquals(f.ice[2], ice[2], 1e-6, "échelles inchangées");
+        assertEquals(f.ice[3], ice[3], 1e-6);
     }
 }

@@ -200,6 +200,8 @@ agrandie.
 - Hôte qui fait foi : le client envoie ses touches à chaque cycle, l'hôte un instantané tous les 2 cycles (TCP).
   Le client interpole et **prédit son personnage** (`sim/MovePredictor` : simulation réduite au niveau, recalée sur
   l'état envoyé par l'hôte au dernier tick de touches reçu, touches suivantes rejouées ; glace et eau comprises).
+  Bulles de bouclier, glaçons des ennemis gelés et icônes ninja portent l'identifiant de leur entité
+  (`RenderFrame.shieldIds`, `iceIds`, `ninjaIds`) et suivent sa position interpolée ou prédite (`RenderFrame.follow`).
 - Fin de partie : le client range les objets ramassés dans son frigo, ses stats et quêtes sont mises à jour.
 - Testé : local, deux postes du même réseau, Internet avec UPnP (légère latence avant la prédiction).
 

@@ -87,6 +87,12 @@ public class RenderFrame {
     public float[] ice;
     /** Icônes ninja : x, y, image. */
     public float[] ninja;
+    /**
+     * Entité ({@link #ids}) de chaque bulle de bouclier, bloc de glace et icône ninja : le client leur applique le
+     * décalage de son interpolation et de sa prédiction ({@link #follow}), sinon ils sautent d'un instantané à l'autre
+     * pendant que leur entité glisse.
+     */
+    public int[] shieldIds, iceIds, ninjaIds;
 
     // ------------------------------------------------------------------ décors et portails
     public String[] decorLinks;
@@ -249,6 +255,7 @@ public class RenderFrame {
         f.alphas = new float[n];
         f.extras = new int[n];
         List<Float> shields = new ArrayList<>(), ice = new ArrayList<>(), ninja = new ArrayList<>();
+        List<Integer> shieldIds = new ArrayList<>(), iceIds = new ArrayList<>(), ninjaIds = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             Animator a = shown.get(i);
             f.ids[i] = a.uniqId;
@@ -297,6 +304,7 @@ public class RenderFrame {
                     shields.add((float) p.shieldX);
                     shields.add((float) p.shieldY);
                     shields.add((float) (g.cycle - p.shieldStart));
+                    shieldIds.add(a.uniqId);
                 }
             }
             if ((a instanceof Player || a instanceof Bad) && a instanceof Physics) {
@@ -310,11 +318,13 @@ public class RenderFrame {
                     ice.add((float) b.y);
                     ice.add((float) (0.85 * b.scaleFactor));
                     ice.add((float) (0.85 * b.scaleFactor * b.freezeTimer / b.freezeTotal));
+                    iceIds.add(a.uniqId);
                 }
                 if ((b.fl_ninFoe || b.fl_ninFriend) && b.isHealthy()) {
                     ninja.add((float) b.x);
                     ninja.add((float) (b.y - Const.CASE_HEIGHT * 1.8));
                     ninja.add(b.fl_ninFoe ? 1f : 2f);
+                    ninjaIds.add(a.uniqId);
                 }
                 // fraise qui tient la balle (Fraise.mt : sub.balle._visible = fl_ball)
                 if (b instanceof hammerfest.sim.entity.bad.Fruits.Fraise && ((hammerfest.sim.entity.bad.Fruits.Fraise) b).fl_ball) {
@@ -331,6 +341,9 @@ public class RenderFrame {
         f.shields = floats(shields);
         f.ice = floats(ice);
         f.ninja = floats(ninja);
+        f.shieldIds = ints(shieldIds);
+        f.iceIds = ints(iceIds);
+        f.ninjaIds = ints(ninjaIds);
 
         // décors des scripts et portails flottants (pendant le défilement : ceux du nouveau niveau, posés par la
         // 1re lecture de son script ; ceux du niveau quitté sont gardés par le rendu)
@@ -428,6 +441,32 @@ public class RenderFrame {
             f.eventSounds[i] = e.sound;
         }
         return f;
+    }
+
+    private static int[] ints(List<Integer> l) {
+        int[] out = new int[l.size()];
+        for (int i = 0; i < out.length; i++) out[i] = l.get(i);
+        return out;
+    }
+
+    /**
+     * Blocs ({@code stride} valeurs, x et y en tête) attachés aux entités {@code blockIds}, déplacés comme leur
+     * entité entre l'instantané reçu {@code received} et l'image affichée {@code shown} (positions interpolées ou
+     * prédites, mêmes entités aux mêmes indices). Bloc sans entité retrouvée : laissé en place. Copie, ou le tableau
+     * d'origine s'il n'y a rien à déplacer.
+     */
+    public static float[] follow(RenderFrame received, RenderFrame shown, float[] blocks, int[] blockIds, int stride) {
+        if (blocks == null || blockIds == null || received.ids == null || shown.xs == null) return blocks;
+        java.util.Map<Integer, Integer> index = new java.util.HashMap<>();
+        for (int i = 0; i < received.ids.length; i++) index.put(received.ids[i], i);
+        float[] out = blocks.clone();
+        for (int k = 0; k < blockIds.length && k * stride + 1 < out.length; k++) {
+            Integer i = index.get(blockIds[k]);
+            if (i == null || i >= shown.xs.length) continue;
+            out[k * stride] += shown.xs[i] - received.xs[i];
+            out[k * stride + 1] += shown.ys[i] - received.ys[i];
+        }
+        return out;
     }
 
     private static float[] floats(List<Float> l) {
