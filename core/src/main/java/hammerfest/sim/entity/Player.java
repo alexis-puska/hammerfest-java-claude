@@ -275,6 +275,8 @@ public class Player extends Physics {
     /** Lettre EXTEND ramassée ; le mot complet donne une vie (bonus si dans l'ordre). */
     public void getExtend(int id) {
         if (id < 0 || id >= EXTENDS) return;
+        // GameInterface.getExtend : la lettre s'allume dans le bandeau avec l'effet hammer_fx_letter_pop
+        if (!extendList[id]) game.fx("letterPop:" + pid + "|" + id, 0, 0);
         if (!extendList[id]) extendOrder.add(id);
         extendList[id] = true;
         for (boolean b : extendList) if (!b) return;

@@ -597,6 +597,14 @@ public class Sprites implements Disposable, FrameSource {
         affine.m10 = -f10;
         affine.m11 = f11;
         affine.m12 = worldHeight - (y + f10 * ox + f11 * oy + f12);
+        if (p.alpha != null) { // _alpha de la partie à cette image
+            if (p.alpha <= 0) return true;
+            com.badlogic.gdx.graphics.Color before = batch.getColor().cpy();
+            batch.setColor(before.r, before.g, before.b, before.a * p.alpha);
+            batch.draw(region, region.packedWidth / res, region.packedHeight / res, affine);
+            batch.setColor(before);
+            return true;
+        }
         batch.draw(region, region.packedWidth / res, region.packedHeight / res, affine);
         return true;
     }
@@ -624,6 +632,34 @@ public class Sprites implements Disposable, FrameSource {
     }
 
     /** Nombre d'images de la partie nommée, 0 si absente. */
+    /** Rectangle {x0, y0, x1, y1} couvert par la partie {@code part} dans le repère de son clip, null si absente. */
+    public float[] partRect(String linkage, String part) {
+        String lib = libOf(linkage);
+        if (lib == null) return null;
+        SpriteLibrary.Placement p = libs.get(lib).parts.get(linkage + "/" + part);
+        SpriteLibrary.Clip c = p == null ? null : libs.get(lib).clips.get(p.id);
+        if (c == null) return null;
+        float[] xs = {c.x, c.x + c.w, c.x, c.x + c.w}, ys = {c.y, c.y, c.y + c.h, c.y + c.h};
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        for (int i = 0; i < 4; i++) {
+            float X = p.a * xs[i] + p.c * ys[i] + p.tx, Y = p.b * xs[i] + p.d * ys[i] + p.ty;
+            x0 = Math.min(x0, X);
+            y0 = Math.min(y0, Y);
+            x1 = Math.max(x1, X);
+            y1 = Math.max(y1, Y);
+        }
+        return new float[]{x0, y0, x1, y1};
+    }
+
+    /** Position (_x, _y) et largeur de la partie {@code part} dans son clip, null si absente. */
+    public float[] partBox(String linkage, String part) {
+        String lib = libOf(linkage);
+        if (lib == null) return null;
+        SpriteLibrary.Placement p = libs.get(lib).parts.get(linkage + "/" + part);
+        SpriteLibrary.Clip c = p == null ? null : libs.get(lib).clips.get(p.id);
+        return c == null ? null : new float[]{p.tx, p.ty, c.w * (float) Math.hypot(p.a, p.b)};
+    }
+
     public int partFrames(String linkage, String part) {
         String lib = libOf(linkage);
         if (lib == null) return 0;

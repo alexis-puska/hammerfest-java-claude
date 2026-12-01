@@ -24,7 +24,7 @@ public class FxPlayer {
 
     /** Clips attachés hors attachFx dans l'original (depthMan.attach), qui jouent seuls à 40 images/s. */
     static final java.util.Set<String> SELF_PLAYING = java.util.Set.of("hammer_fx_enter", "hammer_fx_strike",
-            "hammer_fx_death");
+            "hammer_fx_death", "hammer_fx_letter_pop");
 
     private static final class Fx {
         final String linkage;

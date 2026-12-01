@@ -689,6 +689,35 @@ public class Game {
     }
 
     /**
+     * TEMPORAIRE (aide aux tests manuels, touche 3) : chaque joueur reçoit une lettre CRISTAL qui lui manque, comme s'il
+     * l'avait ramassée (Player.getExtend : le mot complet donne la vie en plus) ; au hasard (touche 3 : le bonus
+     * PARFAIT n'est donné que pour les lettres ramassées dans l'ordre C-R-I-S-T-A-L) ou dans l'ordre (touche 5 : bonus
+     * PARFAIT). À supprimer une fois le portage terminé.
+     */
+    public void debugAddLetter(boolean inOrder) {
+        java.util.Random r = new java.util.Random(cycle * 31L + 7);
+        for (Player p : players) {
+            if (p.fl_kill) continue;
+            List<Integer> missing = new ArrayList<>();
+            for (int i = 0; i < EXTENDS; i++) if (!p.hasExtend(i)) missing.add(i);
+            if (missing.isEmpty()) continue;
+            p.getExtend(inOrder ? missing.get(0) : missing.get(r.nextInt(missing.size())));
+        }
+        sound("sound_item_special");
+    }
+
+    /**
+     * TEMPORAIRE (aide aux tests manuels, touche 4) : le super-objet du niveau parfait est-il encore possible ?
+     * (Adventure.onLevelClear : niveau pas encore visité, plusieurs ennemis, le premier de l'ordre encore en vie).
+     */
+    public boolean debugPerfectPossible() {
+        if (isVisited() || fl_timeAttack || fl_tutorial || badCount <= 1 || perfectOrder.isEmpty()) return false;
+        int first = perfectOrder.get(0);
+        for (Entity e : getList(BAD)) if (e.uniqId == first && !e.fl_kill) return true;
+        return false;
+    }
+
+    /**
      * TEMPORAIRE (aide aux tests manuels, touche 1) : saute au niveau suivant comme le parapluie
      * (objet 11, warpZone(1)). À supprimer une fois le portage terminé.
      */

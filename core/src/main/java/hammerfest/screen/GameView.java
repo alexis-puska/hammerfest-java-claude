@@ -57,6 +57,8 @@ public final class GameView implements Disposable {
     /** Dernière variante dessinée de chaque joueur (identifiant d'entité) : repli pendant le chargement d'une autre. */
     private final java.util.Map<Integer, String> lastPlayerLink = new java.util.HashMap<>();
     private final hammerfest.render.FxPlayer fx;
+    /** Effets attachés au bandeau (GameInterface : lettre CRISTAL qui s'allume), dessinés par-dessus lui. */
+    private final hammerfest.render.FxPlayer hudFx;
     private final hammerfest.render.ParticleSystem particles;
     private final java.util.Random rng = new java.util.Random();
     private final hammerfest.render.Audio audio = new hammerfest.render.Audio();
@@ -103,6 +105,7 @@ public final class GameView implements Disposable {
         // anims et gfx tout de suite ; variantes du joueur et ending à la demande (playerLinkage, décors de la fin)
         this.sprites = new Sprites(new String[]{"anims", "gfx"}, lazySpriteLibs());
         this.fx = new hammerfest.render.FxPlayer(sprites);
+        this.hudFx = new hammerfest.render.FxPlayer(sprites);
         this.particles = new hammerfest.render.ParticleSystem(sprites);
         // Particle.onHitGround : goutte d'eau à 10-59 %, retournée au hasard
         particles.onRainDrop = (x, y) -> fx.attach("hammer_fx_water_drop", x, y, rng.nextBoolean() ? 1 : -1, 1, 0,
@@ -136,6 +139,7 @@ public final class GameView implements Disposable {
         String key = f.setName + "/" + f.currentDim + "/" + f.levelId;
         if (!key.equals(shownKey)) {
             fx.clear();
+            extendSeqs.clear(); // FxManager.clear : séquence CRISTAL retirée au changement de niveau
             particles.clear();
         }
         if (f.grid != null) grid = f.grid;
@@ -184,6 +188,8 @@ public final class GameView implements Disposable {
         tickKeyMessage();
         tickGuuClouds(f);
         fx.tick();
+        hudFx.tick();
+        tickExtendSeqs();
         tickPopups();
         if (alertText != null) alertCycles++; // clips joués seuls à 40 images/s, au rythme de la partie
         for (PerfectPop p : perfects) p.cycles++;
@@ -198,6 +204,13 @@ public final class GameView implements Disposable {
             float ex = f.eventXs[i], ey = f.eventYs[i];
             if (f.eventSounds[i]) {
                 audio.play(name);
+            } else if (name.startsWith("letterPop:")) { // GameInterface.getExtend : lettre allumée dans le bandeau
+                String[] p = name.substring(10).split("\\|");
+                int np = f.names == null ? 1 : f.names.length;
+                if (!f.timeAttack) {
+                    float[] box = sprites.partBox("hammer_interf_game", "letter" + p[0] + "_" + p[1] + (np > 1 ? "#2" : ""));
+                    if (box != null) hudFx.attach("hammer_fx_letter_pop", box[0] + box[2] * 0.5f, LevelRenderer.DOC_HEIGHT + box[1]);
+                }
             } else if (name.startsWith("perfect:")) {
                 perfects.add(new PerfectPop(ex, ey, name.substring(8)));
             } else if (name.startsWith("score:")) {
@@ -249,8 +262,88 @@ public final class GameView implements Disposable {
                     alert(app.data.lang.plain("static.4"));
                     continue;
                 }
+                if (name.equals("extendSequence") && sprites.partBox("extendSequence", "@5") != null) {
+                    extendSeqs.add(new ExtendSeq(ex, ey)); // mot CRISTAL complété : séquence pilotée par ses scripts
+                    continue;
+                }
                 fx.attach(name, ex, ey);
             }
+        }
+    }
+
+    /**
+     * Mot CRISTAL complété (SpecialManager.executeExtend : attachFx « extendSequence ») ; ses scripts pilotent ses
+     * enfants, dessinés en parties (SwfLayout.PARTS) :
+     * <ul>
+     *   <li>le clip avance d'une image par cycle (Animation.update, nextFrame) jusqu'à 57, où il boucle (image 58 :
+     *   gotoAndPlay(57)) en faisant tourner les boules (balls._rotation++ à chaque passage par 57) ;</li>
+     *   <li>bandeau « fondCrys » (profondeur 1) : joue seul de 1 à 11 (stop) ; relancé à 12 par les boules, jusqu'à 24 ;</li>
+     *   <li>boules (profondeur 5, stop en image 1) : lancées à l'image 51 du clip (balls.gotoAndPlay(2)), elles jouent
+     *   seules ; à leur image 76 elles relancent le bandeau, à l'image 110 elles retirent toute la séquence.</li>
+     * </ul>
+     */
+    private static final class ExtendSeq {
+        final float x, y;
+        int cycles, fadeStart = -1;
+
+        ExtendSeq(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+
+        int parentFrame() {
+            return Math.min(1 + cycles, 57);
+        }
+
+        int ballsFrame() {
+            return cycles < 50 ? 1 : 2 + (int) Const.clipAge(cycles - 50);
+        }
+
+        int bandFrame() {
+            if (fadeStart < 0) return (int) Math.min(11, 1 + Const.clipAge(cycles));
+            return (int) Math.min(24, 12 + Const.clipAge(cycles - fadeStart));
+        }
+    }
+
+    private final List<ExtendSeq> extendSeqs = new ArrayList<>();
+    private final com.badlogic.gdx.math.Rectangle maskScissor = new com.badlogic.gdx.math.Rectangle();
+
+    private void tickExtendSeqs() {
+        for (Iterator<ExtendSeq> it = extendSeqs.iterator(); it.hasNext(); ) {
+            ExtendSeq s = it.next();
+            s.cycles++;
+            int balls = s.ballsFrame();
+            if (s.fadeStart < 0 && balls >= 76) s.fadeStart = s.cycles; // _parent.fondCrys.gotoAndPlay(12)
+            if (balls >= 110) it.remove(); // _parent.removeMovieClip()
+        }
+    }
+
+    private void drawExtendSeqs() {
+        for (ExtendSeq s : extendSeqs) {
+            int k = s.parentFrame();
+            String suffix = k == 1 ? "" : "#" + k;
+            float x = LevelRenderer.X_OFFSET + s.x;
+            float spin = s.cycles >= 56 ? (float) Const.clipAge(s.cycles - 56) : Float.NaN; // balls._rotation++
+            sprites.drawPart(batch, "extendSequence", "@1" + suffix, s.bandFrame(), x, s.y, 1, 1, Float.NaN, LevelRenderer.DOC_HEIGHT);
+            // profondeur 3 : masque (clipDepth 64) qui s'élargit vers la droite et découvre les boules et les lettres
+            // (profondeurs 5 et 51) ; il n'est pas dessiné, on découpe à son rectangle
+            float[] m = sprites.partRect("extendSequence", "@3" + suffix);
+            boolean clipped = false;
+            if (m != null) {
+                batch.flush();
+                com.badlogic.gdx.math.Rectangle area = new com.badlogic.gdx.math.Rectangle(x + m[0],
+                        LevelRenderer.DOC_HEIGHT - (s.y + m[3]), m[2] - m[0], m[3] - m[1]);
+                ScissorStack.calculateScissors(viewport.getCamera(), viewport.getScreenX(), viewport.getScreenY(),
+                        viewport.getScreenWidth(), viewport.getScreenHeight(), batch.getTransformMatrix(), area, maskScissor);
+                clipped = ScissorStack.pushScissors(maskScissor);
+            }
+            sprites.drawPart(batch, "extendSequence", "@5" + suffix, s.ballsFrame(), x, s.y, 1, 1, spin, LevelRenderer.DOC_HEIGHT);
+            sprites.drawPart(batch, "extendSequence", "@51" + suffix, 1, x, s.y, 1, 1, Float.NaN, LevelRenderer.DOC_HEIGHT);
+            if (clipped) {
+                batch.flush();
+                ScissorStack.popScissors();
+            }
+            sprites.drawPart(batch, "extendSequence", "@66" + suffix, 1, x, s.y, 1, 1, Float.NaN, LevelRenderer.DOC_HEIGHT);
         }
     }
 
@@ -461,6 +554,7 @@ public final class GameView implements Disposable {
             drawGuuClouds(f);
             particles.render(batch, LevelRenderer.X_OFFSET, LevelRenderer.DOC_HEIGHT);
             fx.render(batch, LevelRenderer.X_OFFSET, LevelRenderer.DOC_HEIGHT);
+            drawExtendSeqs();
             // colonnes (View._top, DP_TOP_LAYER) puis décors du dessus (_sprite_top, DP_SPRITE_TOP_LAYER) : les
             // rochers du niveau 1 recouvrent le haut des colonnes
             levelRenderer.renderSides(batch);
@@ -1016,11 +1110,34 @@ public final class GameView implements Disposable {
     private static final Color LEVEL_COLOR = new Color(231 / 255f, 224 / 255f, 235 / 255f, 1);
     private static final Color GLOW = new Color(0x70 / 255f, 0x65 / 255f, 0x8d / 255f, 1);
 
+    /**
+     * TEMPORAIRE (aide aux tests, touche 4 de GameScreen) : identifiants des ennemis dans l'ordre où les éliminer pour le
+     * super-objet (Game.perfectOrder), null = pas d'affichage ; numéros jaunes si l'ordre est encore tenable, rouges sinon.
+     */
+    public java.util.List<Integer> debugOrder;
+    public boolean debugOrderPossible;
+
+    private void drawDebugOrder(RenderFrame f) {
+        if (debugOrder == null || f.ids == null) return;
+        Color c = debugOrderPossible ? new Color(1, 0.86f, 0.2f, 1) : new Color(1, 0.3f, 0.3f, 1);
+        for (int k = 0; k < debugOrder.size(); k++) {
+            int id = debugOrder.get(k);
+            for (int i = 0; i < f.ids.length; i++) {
+                if (f.ids[i] != id) continue;
+                float x = LevelRenderer.X_OFFSET + f.xs[i];
+                fieldText(smallFont, String.valueOf(k + 1), x - 20, x + 20, f.ys[i] + 1, 2, c, 1, true); // sous les pieds
+                break;
+            }
+        }
+    }
+
     private void drawHud(RenderFrame f) {
+        drawDebugOrder(f);
         drawBossBar(f);
         drawPopups();
         drawLevelPop(); // DP_INTERF : sous le bandeau (DP_TOP)
         if (!f.soccer) drawInterface(f);
+        hudFx.render(batch, 0, LevelRenderer.DOC_HEIGHT); // effets du bandeau (lettres CRISTAL), par-dessus
         if (f.timeAttack) drawTimeAttack(f);
         if (f.bossRush && f.lastLevelTime >= 0 && f.levelCycle < Const.SECOND * 4) {
             font.draw(batch, app.data.lang.plain("static.39") + " +" + Game.formatTime(f.lastLevelTime), 20, 50);

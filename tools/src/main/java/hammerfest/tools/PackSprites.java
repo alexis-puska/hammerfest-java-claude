@@ -113,7 +113,9 @@ public final class PackSprites {
                         if (layerList != null) cutLayers(src, pngDir, dirs, lib, id, frame, layerList, dest);
                     } else if (OVERLAY_GLOW.getOrDefault(name, Set.of()).contains(id)) {
                         removeOverlayGlow(f, dest);
-                    } else {
+                    } else if (OVERLAY_DARKEN.getOrDefault(name, Set.of()).contains(id)) {
+                        softenOverlayBlack(f, dest);
+                    } else if (!padToCanvas(f, dest, owner, frame, id)) {
                         Files.copy(f.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }
                     copied++;
@@ -168,6 +170,24 @@ public final class PackSprites {
     static final java.util.Map<String, Set<Integer>> OVERLAY_GLOW = java.util.Map.of("gfx", Set.of(72, 73));
 
     /**
+     * Clips dont un disque noir est en mode « overlay » (FFDec le rend opaque) : halo de la lettre CRISTAL qui
+     * s'allume (hammer_fx_letter_pop, 218, cercle 206). Sur le bandeau clair (≈ 75 %), l'overlay du noir donne 2 × 0,75 - 1
+     * = 50 % : assombrit d'un tiers environ, approché en gardant un tiers de l'opacité des pixels noirs.
+     */
+    static final java.util.Map<String, Set<Integer>> OVERLAY_DARKEN = java.util.Map.of("gfx", Set.of(218));
+
+    static void softenOverlayBlack(File src, File dest) throws java.io.IOException {
+        java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(src);
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                int argb = img.getRGB(x, y);
+                if ((argb & 0xffffff) == 0 && (argb >>> 24) > 0) img.setRGB(x, y, Math.round((argb >>> 24) / 3f) << 24);
+            }
+        }
+        javax.imageio.ImageIO.write(img, "png", dest);
+    }
+
+    /**
      * Clips gardés à 100 % dans un export zoomé (images de l'export sans « -x2 », voir {@link #oneX}) : le ×2 n'y
      * gagne rien et quadruple leur place. gfx : fonds hammer_bg (764, bitmaps remplacés par images/hd, voir
      * UpscaleGfx), voile d'obscurité hammer_fx_darkness (306, dégradé flou) et masques de transition modeMaskOut (3)
@@ -180,7 +200,44 @@ public final class PackSprites {
      */
     static final java.util.Map<String, Set<Integer>> OWN_IMAGE = java.util.Map.of("gfx", Set.of(340));
 
-    static final java.util.Map<String, Set<Integer>> ONE_X = java.util.Map.of("gfx", Set.of(764, 306, 3, 370));
+    static final java.util.Map<String, Set<Integer>> ONE_X = java.util.Map.of("gfx", Set.of(764, 306, 3, 370),
+            // boules de extendSequence : figées dans l'export ×2 (stop() en image 1), leurs 110 images d'origine à 100 %
+            "anims", Set.of(2783));
+
+    /**
+     * Image d'un clip rognée seule par FFDec à son propre dessin (image 1 des boules de extendSequence : 173 x 23 au lieu de
+     * 495 x 435) : replacée dans le cadre commun du clip d'après le cadre vectoriel de l'image (Clip.box) ; false si
+     * l'image a déjà la taille du clip (copie simple).
+     */
+    static boolean padToCanvas(File src, File dest, SpriteLibrary.Clip c, int frame, int id) throws java.io.IOException {
+        if (c == null || c.box == null || frame < 1 || frame * 4 > c.box.length) return false;
+        float k = c.texelScale();
+        int w = Math.round(c.w * k), h = Math.round(c.h * k);
+        java.awt.image.BufferedImage img;
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(src)) {
+            java.util.Iterator<javax.imageio.ImageReader> it = javax.imageio.ImageIO.getImageReaders(in);
+            if (!it.hasNext()) return false;
+            javax.imageio.ImageReader r = it.next();
+            r.setInput(in);
+            int iw = r.getWidth(0), ih = r.getHeight(0);
+            r.dispose();
+            if (Math.abs(iw - w) <= 2 && Math.abs(ih - h) <= 2) return false;
+        }
+        float x0 = c.box[(frame - 1) * 4], y0 = c.box[(frame - 1) * 4 + 1];
+        if (x0 == 0 && y0 == 0 && c.box[(frame - 1) * 4 + 2] == 0) return false; // image vide
+        img = javax.imageio.ImageIO.read(src);
+        if (img.getWidth() > w || img.getHeight() > h) return false; // plus grande que le cadre : pas un simple rognage
+        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int ox = Math.max(0, Math.min(w - img.getWidth(), Math.round((x0 - c.x) * k)));
+        int oy = Math.max(0, Math.min(h - img.getHeight(), Math.round((y0 - c.y) * k)));
+        java.awt.Graphics2D g = out.createGraphics();
+        g.drawImage(img, ox, oy, null);
+        g.dispose();
+        javax.imageio.ImageIO.write(out, "png", dest);
+        System.out.println("  clip " + id + " image " + frame + " : " + img.getWidth() + "x" + img.getHeight()
+                + " replacée dans " + w + "x" + h + " en (" + ox + ", " + oy + ")");
+        return true;
+    }
 
     /** Retire le halo noir : pixels noirs purs peu opaques (au plus 31 %) rendus transparents. */
     static void removeOverlayGlow(File src, File dest) throws java.io.IOException {

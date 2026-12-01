@@ -115,6 +115,8 @@ public class SpriteLibrary {
         public Integer tintRgb;
         /** Opacité de la couche teintée (multiplicateur alpha d'origine). */
         public Float tintAlpha;
+        /** Opacité d'une partie à cette image (CXFORM du placement : _alpha), null = opaque. */
+        public Float alpha;
         public float a = 1;
         public float b;
         public float c;

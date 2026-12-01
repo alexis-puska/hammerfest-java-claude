@@ -240,7 +240,8 @@ agrandie.
   écran Commandes avec de vraies manettes Xbox et DualSense (gâchettes LT/RT, L2/R2 comprises), vibrations
   comprises ; variantes « sans arme » (cadenas sur l'écharpe) et têtes de SoccerFest (couronne du buteur, tête
   basse contre son camp), exportées et assemblées le 24/11.
-- **Fin de portage** : retirer les touches 1 (saut de niveau) et 2 (vie en plus) des tests manuels.
+- **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre) et 4
+  (ordre d'élimination du niveau parfait) des tests manuels.
 - **En réserve : borne d'arcade RetroPie sur Raspberry Pi 3** (mis de côté le 01/12 : borne pas accessible,
   RetroPie ancien). Constats :
   - garder LWJGL3 (natives Linux ARM 32 et 64 bits déjà dans le jar), X démarré par `xinit` depuis un script des

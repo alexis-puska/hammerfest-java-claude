@@ -47,6 +47,8 @@ public class GameScreen extends ScreenAdapter {
     private RenderFrame previousFrame;
     private float accumulator;
     private boolean finished;
+    /** TEMPORAIRE (touche 4) : ordre d'élimination du niveau parfait affiché sous les ennemis. */
+    private boolean showOrder;
 
     /** Grille déjà dessinée localement / envoyée au client (niveau et version). */
     private String localGridKey, sentGridKey;
@@ -151,6 +153,21 @@ public class GameScreen extends ScreenAdapter {
                 // TEMPORAIRE (tests manuels) : 2 = une vie de plus pour chaque joueur. À retirer.
                 if (keycode == Input.Keys.NUM_2 || keycode == Input.Keys.NUMPAD_2) {
                     if (!finished) game.debugAddLife();
+                    return true;
+                }
+                // TEMPORAIRE (tests manuels) : 3 = une lettre CRISTAL au hasard pour chaque joueur, 5 = la suivante dans
+                // l'ordre (bonus PARFAIT au mot complet). À retirer.
+                if (keycode == Input.Keys.NUM_3 || keycode == Input.Keys.NUMPAD_3) {
+                    if (!finished) game.debugAddLetter(false);
+                    return true;
+                }
+                if (keycode == Input.Keys.NUM_5 || keycode == Input.Keys.NUMPAD_5) {
+                    if (!finished) game.debugAddLetter(true);
+                    return true;
+                }
+                // TEMPORAIRE (tests manuels) : 4 = affiche / masque l'ordre d'élimination du niveau parfait. À retirer.
+                if (keycode == Input.Keys.NUM_4 || keycode == Input.Keys.NUMPAD_4) {
+                    showOrder = !showOrder;
                     return true;
                 }
                 return false;
@@ -299,6 +316,9 @@ public class GameScreen extends ScreenAdapter {
         // F tenue (GameMode.getControls, touche 70) : FPS en haut à droite ; F est le bas de Sandy à deux sur le poste
         view.showFps = Gdx.input.isKeyPressed(Input.Keys.F) && (game.players().size() == 1 || host != null);
         // rendu à la fréquence de l'écran : positions interpolées entre les deux derniers cycles (1/32 s)
+        // TEMPORAIRE (touche 4) : ordre d'élimination du niveau parfait sous les ennemis
+        view.debugOrder = showOrder ? new java.util.ArrayList<>(game.perfectOrder) : null;
+        view.debugOrderPossible = showOrder && game.debugPerfectPossible();
         RenderFrame shown = RenderFrame.interpolate(previousFrame, frame, accumulator / STEP);
         if (shown != frame) RenderFrame.attach(frame, shown);
         view.render(shown);

@@ -591,7 +591,9 @@ public final class SwfLayout {
             // ballon géant (objet 3) : ballon « b » tourné par script (b._rotation += 3) ; reflet resté dans l'image
             "hammer_supa_ball", List.of("b"),
             // nuages du talisman scorpide (objet 84) : deux bandes que le script du clip fait défiler
-            "hammer_fx_clouds", List.of("$c0", "$c1"));
+            "hammer_fx_clouds", List.of("$c0", "$c1"),
+            // mot CRISTAL complété (SpecialManager.executeExtend) : bandeau fondCrys, lettres, boules lancées par script
+            "extendSequence", List.of("@1", "@3", "@5", "@51", "@66"));
 
     /** XML d'origine où lire les parties quand la mise en page vient de l'XML figé (enfants retirés). */
     SwfLayout partsSource;
@@ -999,6 +1001,10 @@ public final class SwfLayout {
                 pl.d = (float) p.matrix.d;
                 pl.tx = (float) (p.matrix.tx / TWIPS);
                 pl.ty = (float) (p.matrix.ty / TWIPS);
+                if (p.color != null) { // opacité de la partie à cette image (lueur de extendSequence qui s'efface)
+                    float al = Math.max(0, Math.min(1, p.color[3] / 256f + p.color[7] / 255f));
+                    if (al < 0.999f) pl.alpha = al;
+                }
                 lib.parts.put(e.getKey() + "/" + key, pl);
                 todo.add(p.id);
             }
@@ -1038,8 +1044,18 @@ public final class SwfLayout {
                 }
             }
         }
+        Set<Integer> partIds = partClips();
         for (int id : reachable) {
             Sprite s = sprites.get(id);
+            // partie lancée par script mais figée par FreezeNested sur l'image de son stop() (boules de extendSequence :
+            // stop() en image 1, balls.gotoAndPlay(2) à l'image 51 du parent) : toutes ses images, lues dans l'XML d'origine
+            // (images à 100 % de l'export d'origine : PackSprites.ONE_X)
+            SwfLayout owner = this;
+            if (partsSource != null && partIds.contains(id) && partsSource.sprites.containsKey(id)
+                    && partsSource.sprites.get(id).frames.size() > s.frames.size()) {
+                s = partsSource.sprites.get(id);
+                owner = partsSource;
+            }
             SpriteLibrary.Clip clip = new SpriteLibrary.Clip();
             clip.frames = s.frames.size();
             clip.stopFrame = s.stopFrame;
@@ -1051,7 +1067,7 @@ public final class SwfLayout {
             clip.loopLength = s.jumpFrame > 0 ? s.jumpFrame - 1 : 0;
             if (s.jumpLabel != null && s.labels.containsKey(s.jumpLabel)) clip.loopStart = s.labels.get(s.jumpLabel);
             else if (s.jumpFrame > 0 && s.jumpTarget > 1) clip.loopStart = s.jumpTarget;
-            Rect r = bounds(id);
+            Rect r = owner.bounds(id);
             if (!r.isEmpty()) {
                 clip.x = (float) (r.xMin / TWIPS);
                 clip.y = (float) (r.yMin / TWIPS);
@@ -1118,7 +1134,7 @@ public final class SwfLayout {
             }
             if (anySub) clip.subs = subs;
             else clip.subs = new ArrayList<>();
-            clip.box = frameBoxes(s, anySub ? subChildren : null);
+            clip.box = owner.frameBoxes(s, anySub ? subChildren : null);
             Map<Integer, List<LayerSpec>> ls = layers.get(id);
             if (ls != null) {
                 clip.layers = new ArrayList<>();
