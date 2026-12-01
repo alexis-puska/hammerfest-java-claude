@@ -80,6 +80,16 @@ public final class PackSprites {
             c.res = e.getValue();
         }
         int copied = 0;
+        // clips faits d'une seule forme (bouton posé avec un mode de fusion : éclair de hammer_fx_death) : dessinés ici
+        SHAPE_IMAGES.clear();
+        for (var e : lib.clips.entrySet()) {
+            if (e.getValue().shapeId == null) continue;
+            java.awt.image.BufferedImage im = renderShape(new File(pngDir.getParentFile(), name + ".xml"), e.getValue());
+            SHAPE_IMAGES.put(e.getKey(), im);
+            javax.imageio.ImageIO.write(im, "png", new File(staging, "c" + e.getKey() + "_0.png"));
+            copied++;
+            System.out.println("  clip " + e.getKey() + " : forme " + e.getValue().shapeId + " dessinée (" + im.getWidth() + "x" + im.getHeight() + ")");
+        }
         if (dirs != null) {
             for (File d : dirs) {
                 String[] parts = d.getName().split("_");
@@ -318,6 +328,53 @@ public final class PackSprites {
         return one;
     }
 
+    /** Images des clips faits d'une seule forme (Clip.shapeId), dessinées pour l'assemblage en cours. */
+    static final java.util.Map<Integer, java.awt.image.BufferedImage> SHAPE_IMAGES = new java.util.HashMap<>();
+
+    /**
+     * Dessine la forme {@code c.shapeId} de l'XML FFDec {@code xml} par la matrice de son enregistrement, dans le cadre du
+     * clip (c.x, c.y, c.w, c.h) à c.texelScale() texels par pixel (ShapeRaster : remplissages unis et dégradés).
+     */
+    static java.awt.image.BufferedImage renderShape(File xml, SpriteLibrary.Clip c) throws Exception {
+        org.w3c.dom.Element shape = shapeElement(xml, c.shapeId);
+        if (shape == null) throw new IllegalStateException("forme " + c.shapeId + " absente de " + xml);
+        float k = c.texelScale();
+        int w = Math.max(1, (int) Math.ceil(c.w * k)), h = Math.max(1, (int) Math.ceil(c.h * k));
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.scale(k, k);
+        g.translate(-c.x, -c.y);
+        g.scale(1 / 20.0, 1 / 20.0);
+        float[] m = c.shapeMatrix;
+        if (m != null) g.transform(new java.awt.geom.AffineTransform(m[0], m[1], m[2], m[3], m[4], m[5]));
+        new ShapeRaster(shape).draw(g);
+        g.dispose();
+        return img;
+    }
+
+    /** Élément {@code <item type="DefineShape…" shapeId="id">} de l'XML FFDec, lu sans charger tout le document. */
+    static org.w3c.dom.Element shapeElement(File xml, int id) throws Exception {
+        StringBuilder sb = null;
+        String indent = null;
+        try (java.io.BufferedReader r = Files.newBufferedReader(xml.toPath(), StandardCharsets.UTF_8)) {
+            for (String line; (line = r.readLine()) != null; ) {
+                if (sb == null) {
+                    if (line.contains("type=\"DefineShape") && line.contains("shapeId=\"" + id + "\"")) {
+                        sb = new StringBuilder(line).append(System.lineSeparator());
+                        indent = line.substring(0, line.indexOf('<'));
+                    }
+                } else {
+                    sb.append(line).append(System.lineSeparator());
+                    if (line.startsWith(indent + "</item>")) break;
+                }
+            }
+        }
+        if (sb == null) return null;
+        javax.xml.parsers.DocumentBuilder b = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        return b.parse(new org.xml.sax.InputSource(new java.io.StringReader(sb.toString()))).getDocumentElement();
+    }
+
     static String dirName(File[] dirs, int id) {
         for (File d : dirs) {
             String[] parts = d.getName().split("_");
@@ -369,7 +426,7 @@ public final class PackSprites {
         Integer score = lib.symbols.get("hammer_item_score"), special = lib.symbols.get("hammer_item_special");
         // (une seule couche : remplissage animé sur un contour fixe, hippo-flocon, arc-en-miel ; plusieurs petites couches
         // posées sur le corps, comme les éclats de la brioche dorée : découpe par couleur, sinon le corps serait troué)
-        boolean fullErase = layers.size() == 1
+        boolean fullErase = layers.size() == 1 && layers.get(0).blend == null
                 && (Integer.valueOf(ownerId).equals(score) || Integer.valueOf(ownerId).equals(special));
         for (SpriteLibrary.Placement p : layers) {
             SpriteLibrary.Clip c = lib.clips.get(p.id);
@@ -379,8 +436,11 @@ public final class PackSprites {
             int bestCount = 0, maxTotal = 0;
             for (int fr = 1; fr <= c.frames; fr++) {
                 File png = new File(dir, fr + ".png");
-                if (!png.exists()) continue;
-                java.awt.image.BufferedImage in = javax.imageio.ImageIO.read(png);
+                java.awt.image.BufferedImage in = SHAPE_IMAGES.get(p.id); // forme dessinée ici, sinon image exportée
+                if (in == null) {
+                    if (!png.exists()) continue;
+                    in = javax.imageio.ImageIO.read(png);
+                }
                 boolean[][] mask = new boolean[img.getHeight()][img.getWidth()];
                 int count = 0, total = 0;
                 double det = p.a * p.d - p.b * p.c;
@@ -397,6 +457,14 @@ public final class PackSprites {
                         if ((w >>> 24) == 0) continue;
                         total++;
                         boolean same = close(v, w, (w >>> 24) < 250 || (v >>> 24) < 250 ? 80 : 36);
+                        if (p.blend != null) {
+                            // élément à mode de fusion : FFDec le rend sombre (superposition d'un blanc sur fond
+                            // transparent : noir) ; on efface les pixels sombres de son emprise, et pour l'addition
+                            // aussi ceux qui lui ressemblent (rendu normal). Les parties claires d'autres éléments posés
+                            // au-dessus (points blancs de l'éclair) restent.
+                            boolean dark = (v >>> 24) > 0 && Math.max((v >> 16) & 0xff, Math.max((v >> 8) & 0xff, v & 0xff)) < 70;
+                            same = p.blend == 13 ? dark : same || dark;
+                        }
                         if (same) count++;
                         if (same || (fullErase && !p.under)) mask[y][x] = true;
                     }
@@ -407,7 +475,7 @@ public final class PackSprites {
                     best = mask;
                 }
             }
-            if (Boolean.TRUE.equals(p.covered) && bestCount < HIDDEN_LAYER * maxTotal) {
+            if (Boolean.TRUE.equals(p.covered) && p.blend == null && bestCount < HIDDEN_LAYER * maxTotal) {
                 // cachée sous une partie fixe dessinée au-dessus (plante dans le tuyau de Mario, décor arrêté) : elle
                 // reste dans l'image telle quelle et n'est pas redessinée, sinon elle passerait devant
                 o.layers.get(frame - 1).remove(p);

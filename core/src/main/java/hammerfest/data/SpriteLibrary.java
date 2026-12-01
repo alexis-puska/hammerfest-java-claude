@@ -56,6 +56,12 @@ public class SpriteLibrary {
          * sous-clip de l'image : _width / _height des collisions (Sprites.clipSize) ; null = inconnu.
          */
         public float[] box;
+        /**
+         * Clip fait d'une seule forme (bouton posé avec un mode de fusion, sans image exportée) : identifiant de la forme
+         * et matrice {a, b, c, d, tx, ty} (twips) de son enregistrement ; PackSprites la dessine. null sinon.
+         */
+        public Integer shapeId;
+        public float[] shapeMatrix;
         /** Images (1..n) vides : entièrement dessinées par leurs couches teintées (rayons d'arme). */
         public List<Integer> blankFrames;
         /**
@@ -117,6 +123,8 @@ public class SpriteLibrary {
         public Float tintAlpha;
         /** Opacité d'une partie à cette image (CXFORM du placement : _alpha), null = opaque. */
         public Float alpha;
+        /** Mode de fusion de la couche (8 = addition, 13 = superposition « overlay »), null = normal. */
+        public Integer blend;
         public float a = 1;
         public float b;
         public float c;

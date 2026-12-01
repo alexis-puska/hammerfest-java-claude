@@ -505,13 +505,47 @@ public class Sprites implements Disposable, FrameSource {
                 pc = p.c * cos - p.a * sin;
                 pd = p.d * cos - p.b * sin;
             }
-            emit(batch, r, lc, a * pa + c * pb, b * pa + d * pb, a * pc + c * pd, b * pc + d * pd,
-                    a * p.tx + c * p.ty + tx, b * p.tx + d * p.ty + ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            float ma = a * pa + c * pb, mb = b * pa + d * pb, mc = a * pc + c * pd, md = b * pc + d * pd;
+            float mtx = a * p.tx + c * p.ty + tx, mty = b * p.tx + d * p.ty + ty;
+            if (p.blend != null) { // mode de fusion de Flash : addition ou superposition (BlendShader)
+                drawBlended(batch, p.blend, r, lc, ma, mb, mc, md, mtx, mty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            } else {
+                emit(batch, r, lc, ma, mb, mc, md, mtx, mty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            }
             if (color != null) {
                 if (before != null) batch.setShader(before);
                 batch.setColor(color);
             }
         }
+    }
+
+    private BlendShader blendShader;
+
+    /**
+     * Couche posée avec un mode de fusion : addition (8 : couleur × alpha ajoutée au fond, le noir ne change rien) ou
+     * superposition (13 : deux passes de BlendShader). Shader et mélange du lot rétablis ensuite.
+     */
+    private void drawBlended(SpriteBatch batch, int blend, TextureAtlas.AtlasRegion r, SpriteLibrary.Clip lc, float a,
+                             float b, float c, float d, float tx, float ty, float x, float y, float scaleX, float scaleY,
+                             float rotationDeg, float worldHeight) {
+        int src = batch.getBlendSrcFunc(), dst = batch.getBlendDstFunc();
+        com.badlogic.gdx.graphics.glutils.ShaderProgram shader = batch.getShader();
+        if (blend == 8) {
+            batch.setBlendFunction(com.badlogic.gdx.graphics.GL20.GL_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE);
+            emit(batch, r, lc, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+        } else {
+            if (blendShader == null) blendShader = new BlendShader();
+            if (blendShader.darken() != null && blendShader.lighten() != null) {
+                batch.setShader(blendShader.darken());
+                batch.setBlendFunction(com.badlogic.gdx.graphics.GL20.GL_DST_COLOR, com.badlogic.gdx.graphics.GL20.GL_ZERO);
+                emit(batch, r, lc, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+                batch.setShader(blendShader.lighten());
+                batch.setBlendFunction(com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_DST_COLOR, com.badlogic.gdx.graphics.GL20.GL_ONE);
+                emit(batch, r, lc, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            }
+        }
+        batch.setShader(shader);
+        batch.setBlendFunction(src, dst);
     }
 
     /**
@@ -765,5 +799,6 @@ public class Sprites implements Disposable, FrameSource {
         for (TextureAtlas a : atlases.values()) a.dispose();
         atlases.clear();
         if (tintShader != null) tintShader.dispose();
+        if (blendShader != null) blendShader.dispose();
     }
 }

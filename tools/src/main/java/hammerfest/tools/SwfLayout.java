@@ -77,6 +77,8 @@ public final class SwfLayout {
         String name;
         /** Transformation de couleur (CXFORMWITHALPHA) : multiplicateurs r, g, b, a (/256) puis ajouts ; null = aucune. */
         int[] color;
+        /** Mode de fusion (PlaceObject3 blendMode : 8 = addition, 13 = superposition « overlay »), 0 = normal. */
+        int blend;
 
         Placed copy() {
             Placed p = new Placed();
@@ -84,6 +86,7 @@ public final class SwfLayout {
             p.matrix = matrix.copy();
             p.name = name;
             p.color = color;
+            p.blend = blend;
             return p;
         }
     }
@@ -112,6 +115,12 @@ public final class SwfLayout {
     }
 
     final Map<Integer, Rect> shapeBounds = new HashMap<>();
+    /** Boutons : forme de l'état normal (up) et matrice de son enregistrement (éclair de hammer_fx_death). */
+    final Map<Integer, Integer> buttonShapes = new HashMap<>();
+    final Map<Integer, Matrix> buttonMatrices = new HashMap<>();
+    private int currentButton, pendingButtonMatrix;
+    /** Nom de la bibliothèque écrite (anims, gfx, ending, variantes) : exceptions par clip. */
+    String libName = "";
     final Map<Integer, Sprite> sprites = new HashMap<>();
     final Map<String, Integer> exports = new LinkedHashMap<>();
     private final Map<Integer, Rect> spriteBounds = new HashMap<>();
@@ -122,6 +131,7 @@ public final class SwfLayout {
             System.exit(2);
         }
         SwfLayout layout = new SwfLayout();
+        layout.libName = new File(args[2]).getName().replace(".json", "");
         if (args.length == 5) {
             layout.onlySymbol = args[3];
             layout.renameTo = args[4];
@@ -258,18 +268,38 @@ public final class SwfLayout {
                             p = new Placed();
                             p.id = intAttr(r, "characterId");
                             Placed old = dl.get(depth);
-                            if (move && old != null) p.matrix = old.matrix.copy();
+                            if (move && old != null) {
+                                p.matrix = old.matrix.copy();
+                                p.blend = old.blend; // élément remplacé à la même profondeur : il garde le mode de fusion
+                            }
                         } else {
                             Placed old = dl.get(depth);
                             p = old == null ? new Placed() : old.copy();
                         }
                         String name = r.getAttributeValue(null, "name");
                         if (name != null) p.name = name;
+                        String bm = r.getAttributeValue(null, "blendMode");
+                        if (bm != null) p.blend = Integer.parseInt(bm);
                         pendingPlace = p;
                         pendingDepth = depth;
                         break;
                     }
+                    case "DefineButton2Tag":
+                        currentButton = intAttr(r, "buttonId");
+                        break;
+                    case "BUTTONRECORD": // image de l'état normal (up) du bouton : forme dessinée à part
+                        if (currentButton > 0 && "true".equals(r.getAttributeValue(null, "buttonStateUp"))
+                                && !buttonShapes.containsKey(currentButton)) {
+                            buttonShapes.put(currentButton, intAttr(r, "characterId"));
+                            pendingButtonMatrix = currentButton;
+                        }
+                        break;
                     case "MATRIX":
+                        if (pendingButtonMatrix > 0) {
+                            buttonMatrices.put(pendingButtonMatrix, readMatrix(r));
+                            pendingButtonMatrix = 0;
+                            break;
+                        }
                         if (pendingPlace != null) pendingPlace.matrix = readMatrix(r);
                         break;
                     case "CXFORMWITHALPHA":
@@ -728,6 +758,89 @@ public final class SwfLayout {
         return Math.round(v * 10) / 10f;
     }
 
+    /**
+     * Clips (« lib/id ») dont les éléments à mode de fusion sont déjà traités autrement : torche (halo dessiné par le jeu,
+     * PackSprites.OVERLAY_GLOW), lettre CRISTAL du bandeau (PackSprites.OVERLAY_DARKEN).
+     */
+    static final Set<String> BLEND_HANDLED = Set.of("gfx/72", "gfx/218");
+
+    /** Boutons dessinés comme couches (forme de leur état normal), créés comme clips d'une image par build. */
+    final Set<Integer> blendButtons = new TreeSet<>();
+
+    /**
+     * Éléments posés avec un mode de fusion (addition, superposition) dans les images des clips {@code ids} : FFDec les
+     * dessine comme des images normales (halos et disques noirs : éclats des bombes, éclair de hammer_fx_death…). Ils
+     * deviennent des couches avec leur mode (retirées de l'image par PackSprites.cutLayers, redessinées par le jeu avec
+     * le bon mélange), sous l'image si une partie fixe est posée au-dessus. Couche déjà extraite (clip qui joue seul) :
+     * son mode lui est ajouté. Renvoie les identifiants des clips enfants (à assembler).
+     */
+    Set<Integer> blendLayers(Set<Integer> ids, Set<Integer> reachable, Map<Integer, Map<Integer, List<LayerSpec>>> out) {
+        Set<Integer> children = new TreeSet<>();
+        for (int sid : ids) {
+            Sprite s = sprites.get(sid);
+            if (s == null || BLEND_HANDLED.contains(libName + "/" + sid)) continue;
+            for (int f = 0; f < s.frames.size(); f++) {
+                TreeMap<Integer, Placed> frame = s.frames.get(f);
+                for (Map.Entry<Integer, Placed> d : frame.entrySet()) {
+                    Placed p = d.getValue();
+                    if (p.blend != 8 && p.blend != 13) {
+                        // enfant dessiné dans l'image du parent (absent de la bibliothèque) qui contient lui-même des
+                        // éléments à mode de fusion (étincelles, tourbillon des portails, sphinx) : couches du parent,
+                        // matrices composées, d'après la 1re image de l'enfant
+                        Sprite q = sprites.get(p.id);
+                        if (q == null || reachable.contains(p.id) || q.frames.isEmpty()) continue;
+                        for (Map.Entry<Integer, Placed> qd : q.frames.get(0).entrySet()) {
+                            Placed c = qd.getValue();
+                            if (c.blend != 8 && c.blend != 13) continue;
+                            boolean cButton = !sprites.containsKey(c.id) && buttonShapes.containsKey(c.id);
+                            if (!sprites.containsKey(c.id) && !cButton) continue;
+                            LayerSpec ls = new LayerSpec();
+                            ls.id = c.id;
+                            ls.m = compose(p.matrix, c.matrix);
+                            ls.blend = c.blend;
+                            for (Map.Entry<Integer, Placed> o : frame.entrySet()) if (o.getKey() > d.getKey()) ls.under = true;
+                            for (Map.Entry<Integer, Placed> o : q.frames.get(0).entrySet()) {
+                                if (o.getKey() > qd.getKey() && o.getValue().blend != 8 && o.getValue().blend != 13) ls.under = true;
+                            }
+                            out.computeIfAbsent(sid, k -> new TreeMap<>()).computeIfAbsent(f, k -> new ArrayList<>()).add(ls);
+                            if (cButton) blendButtons.add(c.id);
+                            else children.add(c.id);
+                        }
+                        continue;
+                    }
+                    boolean button = !sprites.containsKey(p.id) && buttonShapes.containsKey(p.id);
+                    if (!sprites.containsKey(p.id) && !button) continue;
+                    List<LayerSpec> l = out.computeIfAbsent(sid, k -> new TreeMap<>()).computeIfAbsent(f, k -> new ArrayList<>());
+                    LayerSpec same = null;
+                    for (LayerSpec x : l) if (x.id == p.id && x.m.tx == p.matrix.tx && x.m.ty == p.matrix.ty) same = x;
+                    if (same != null) {
+                        same.blend = p.blend;
+                        continue;
+                    }
+                    LayerSpec ls = new LayerSpec();
+                    ls.id = p.id;
+                    ls.m = p.matrix;
+                    ls.blend = p.blend;
+                    for (Map.Entry<Integer, Placed> o : frame.entrySet()) {
+                        if (o.getKey() > d.getKey() && o.getValue().blend != 8 && o.getValue().blend != 13) ls.under = true;
+                    }
+                    l.add(ls);
+                    if (button) blendButtons.add(p.id);
+                    else children.add(p.id);
+                }
+            }
+        }
+        return children;
+    }
+
+    /** Bornes d'un bouton : forme de son état normal par la matrice de son enregistrement. */
+    Rect buttonBounds(int id) {
+        Rect r = new Rect();
+        Rect shape = shapeBounds.get(buttonShapes.get(id));
+        if (shape != null) r.add(shape, buttonMatrices.getOrDefault(id, new Matrix()));
+        return r;
+    }
+
     /** Couche animée trouvée dans une image figée. */
     static final class LayerSpec {
         int id;
@@ -738,6 +851,8 @@ public final class SwfLayout {
          * du tuyau de Mario, dans son tuyau tant que le décor est arrêté) ; PackSprites la retire alors.
          */
         boolean covered;
+        /** Mode de fusion de la couche (8 = addition, 13 = superposition), 0 = normal. */
+        int blend;
         /** Enfant affiché à la demande (balle de la fraise) : nom de la partie, null = couche toujours dessinée. */
         String part;
         /** Teinte en aplat (multiplicateurs de couleur à 0) : couleur 0xRRGGBB et opacité, -1 = aucune. */
@@ -1021,6 +1136,8 @@ public final class SwfLayout {
             colorLayers(layers);
         }
         for (Map<Integer, List<LayerSpec>> m : layers.values()) for (List<LayerSpec> l : m.values()) for (LayerSpec s : l) todo.add(s.id);
+        Set<Integer> blendDone = new HashSet<>();
+        do {
         while (!todo.isEmpty()) {
             int id = todo.poll();
             if (!reachable.add(id)) continue;
@@ -1044,6 +1161,12 @@ public final class SwfLayout {
                 }
             }
         }
+            // éléments à mode de fusion des clips atteints : couches, et leurs clips à assembler à leur tour
+            Set<Integer> fresh = new TreeSet<>(reachable);
+            fresh.removeAll(blendDone);
+            blendDone.addAll(fresh);
+            for (int c : blendLayers(fresh, reachable, layers)) if (!reachable.contains(c)) todo.add(c);
+        } while (!todo.isEmpty());
         Set<Integer> partIds = partClips();
         for (int id : reachable) {
             Sprite s = sprites.get(id);
@@ -1157,6 +1280,7 @@ public final class SwfLayout {
                         p.loop = true;
                         p.under = ly.under;
                         if (ly.covered) p.covered = true;
+                        if (ly.blend > 0) p.blend = ly.blend;
                         p.part = ly.part;
                         if (ly.tintRgb >= 0) { // couche teintée (rayons d'arme)
                             p.tintRgb = ly.tintRgb;
@@ -1168,6 +1292,24 @@ public final class SwfLayout {
                 }
                 layerCount += ls.size();
             }
+            lib.clips.put(id, clip);
+        }
+        // boutons posés avec un mode de fusion : clip d'une image, dessiné par PackSprites depuis la forme de leur état
+        // normal (pas d'image exportée par FFDec)
+        for (int id : blendButtons) {
+            SpriteLibrary.Clip clip = new SpriteLibrary.Clip();
+            clip.frames = 1;
+            clip.subs = new ArrayList<>();
+            clip.stopFrames = new ArrayList<>();
+            Rect r = buttonBounds(id);
+            if (r.isEmpty()) continue;
+            clip.x = (float) (r.xMin / TWIPS);
+            clip.y = (float) (r.yMin / TWIPS);
+            clip.w = (float) ((r.xMax - r.xMin) / TWIPS);
+            clip.h = (float) ((r.yMax - r.yMin) / TWIPS);
+            Matrix m = buttonMatrices.getOrDefault(id, new Matrix());
+            clip.shapeId = buttonShapes.get(id);
+            clip.shapeMatrix = new float[]{(float) m.a, (float) m.b, (float) m.c, (float) m.d, (float) m.tx, (float) m.ty};
             lib.clips.put(id, clip);
         }
         return lib;

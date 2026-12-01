@@ -111,6 +111,14 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
      se voit dans l'image figée, elle y reste et n'est pas redessinée (`PackSprites.HIDDEN_LAYER` : plante du tuyau de
      Mario, cachée tant que le décor est arrêté) ; couches des sous-clips du joueur (`SwfLayout.playerLayers` :
      étoiles d'Igor assommé, larmes), aussi dans les variantes ; fonds spéciaux en boucle et en couches (orage).
+   - modes de fusion (addition, superposition « overlay ») : FFDec les dessine en mode normal (halos et disques noirs).
+     `SwfLayout.blendLayers` en fait des couches (`Placement.blend`), retirées des images par `cutLayers` et redessinées
+     par le jeu : addition exacte (GL_SRC_ALPHA, GL_ONE), superposition approchée en deux passes (`render.BlendShader`) ;
+     bouton posé en mode de fusion (éclair de `hammer_fx_death`) : clip d'une forme (`Clip.shapeId`) dessinée par
+     `PackSprites.renderShape` (`ShapeRaster`). Concernés : éclats des bombes, mort d'un ennemi ou du joueur, explosion
+     du boss, étincelles, flamme, portails, baleine, Tuberculoz, ampoule (objet 26), sphinx, sarcophage, levier,
+     accessoires, laboratoire, fin du jeu. Déjà traités autrement : torche (`OVERLAY_GLOW`), lettre CRISTAL
+     (`OVERLAY_DARKEN`). Non traités (pas de halo visible) : fond n° 13 (image HD sans l'élément), dalles 41/42.
    - cadres des images (`Clip.box`, `SwfLayout.frameBoxes`, depuis les formes vectorielles, sans le sous-clip) :
      tailles de collision. Entity.hitBound d'origine utilise _width / _height, la taille du dessin affiché ; le portage
      la calcule à chaque image (`SpriteLibrary.clipSize` : image de l'état + sous-clip à son image, déformé par

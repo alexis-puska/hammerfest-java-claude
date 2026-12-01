@@ -156,12 +156,15 @@ public class FxPlayer {
     }
 
     public void render(SpriteBatch batch, float xOffset, float worldHeight) {
+        long clock = sprites.animClock;
         for (Fx f : list) {
+            sprites.animClock = f.age; // couches de l'effet (éléments qui jouent seuls) : depuis son apparition
             if (f.overlay) batch.setBlendFunction(com.badlogic.gdx.graphics.GL20.GL_DST_COLOR, com.badlogic.gdx.graphics.GL20.GL_ONE);
             if (f.alpha < 1) batch.setColor(1, 1, 1, f.alpha);
             sprites.draw(batch, f.linkage, -1, f.frame, xOffset + f.x, f.y, f.scale * f.sx, f.scale * f.sy, f.rotation, worldHeight);
             if (f.alpha < 1) batch.setColor(1, 1, 1, 1);
             if (f.overlay) batch.setBlendFunction(com.badlogic.gdx.graphics.GL20.GL_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA);
         }
+        sprites.animClock = clock;
     }
 }

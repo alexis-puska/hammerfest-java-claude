@@ -708,13 +708,15 @@ public class Game {
 
     /**
      * TEMPORAIRE (aide aux tests manuels, touche 4) : le super-objet du niveau parfait est-il encore possible ?
-     * (Adventure.onLevelClear : niveau pas encore visité, plusieurs ennemis, le premier de l'ordre encore en vie).
+     * (Adventure.onLevelClear : niveau pas encore visité, plusieurs ennemis, tous ceux qui restent dans l'ordre en vie).
      */
     public boolean debugPerfectPossible() {
         if (isVisited() || fl_timeAttack || fl_tutorial || badCount <= 1 || perfectOrder.isEmpty()) return false;
-        int first = perfectOrder.get(0);
-        for (Entity e : getList(BAD)) if (e.uniqId == first && !e.fl_kill) return true;
-        return false;
+        // un ennemi tué hors de l'ordre reste dans la liste (onKillBad ne retire que le premier) : raté dès ce moment
+        java.util.Set<Integer> alive = new java.util.HashSet<>();
+        for (Entity e : getList(BAD)) if (!e.fl_kill) alive.add(e.uniqId);
+        for (int id : perfectOrder) if (!alive.contains(id)) return false;
+        return true;
     }
 
     /**
