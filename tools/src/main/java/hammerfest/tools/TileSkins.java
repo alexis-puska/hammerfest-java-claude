@@ -3,6 +3,7 @@ package hammerfest.tools;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.List;
 
 /**
  * Écrit les textures de dalles ({@code images/tiles/tile_NN.png} et {@code end_NN.png}) depuis l'export FFDec du
@@ -11,15 +12,21 @@ import java.io.File;
  * avec les sources d'origine sautent les images 20, 21, 41 et 42 et sont renumérotés à partir de là (tile_54 =
  * image 58) : on ne s'en sert pas.
  *
- * <p>Cadrage calé sur le dessin de chaque habillage (comparé à une capture du jeu d'origine), car FFDec ne le place
- * pas toujours au même endroit : la plupart commencent à (5, 5) dans l'image exportée, d'autres (30 à 40, 44 à 54,
- * 62, 63) à (6, 6), avec leur ligne noire du bas perdue (rétablie ici).</p>
+ * <p>Bitmaps d'origine : chaque image des deux clips est une forme remplie d'un seul bitmap (corps 395×20 en
+ * (0, 0), embout 5×20 en (-5, 0)), lu tel quel dans l'export XML du SWF ({@code gfx.xml}, à côté du dossier
+ * d'export). Les PNG de FFDec, eux, lissent ces bitmaps et les décalent d'un demi-pixel, ou d'un pixel entier pour
+ * certains : corps flou, contour noir du bas perdu, embout d'une ligne trop bas (encoche en haut du bout des
+ * plateformes, sans son contour du bas).</p>
+ *
+ * <p>Seuls les habillages vectoriels (20, 21, 41, 42) viennent encore de l'export FFDec, cadrés sur leur dessin :</p>
  * <ul>
  *   <li>dalle 395×20 à partir de son premier pixel opaque (coin haut gauche de la case) ;</li>
- *   <li>embout réduit à ses colonnes opaques (4 à 6 px selon l'habillage), sur les mêmes lignes que la dalle et sans
- *   son ombre (dessinée à part) : LevelRenderer le cale sur le bout de la plateforme et coupe le corps là où il
- *   commence (son biseau laisse voir le fond, pas le corps).</li>
+ *   <li>embout réduit à ses colonnes opaques, sur les mêmes lignes que la dalle et sans son ombre (dessinée à
+ *   part).</li>
  * </ul>
+ * <p>LevelRenderer cale l'embout sur le bout de la plateforme et coupe le corps là où il commence : dans Flash, le
+ * masque du corps (maskTile, à x = -4,75) s'arrête 4,75 px avant le bout ; le biseau de l'embout laisse voir le fond,
+ * pas le corps.</p>
  *
  * <p>Usage : TileSkins &lt;dossier export gfx&gt; &lt;assets/images/tiles&gt;</p>
  */
@@ -31,12 +38,26 @@ public final class TileSkins {
     public static void main(String[] args) throws Exception {
         File gfx = new File(args[0]), out = new File(args[1]);
         File skins = new File(gfx, "DefineSprite_" + SKIN_CLIP), ends = new File(gfx, "DefineSprite_" + END_CLIP);
-        int written = 0;
+        File xml = new File(gfx.getParentFile(), gfx.getName() + ".xml");
+        SwfBitmaps raw = xml.isFile() ? new SwfBitmaps(xml) : null;
+        if (raw == null) System.out.println("  " + xml + " absent : dalles prises dans l'export FFDec (lissées)");
+        List<List<Integer>> skinFrames = raw == null ? null : raw.frames(SKIN_CLIP);
+        List<List<Integer>> endFrames = raw == null ? null : raw.frames(END_CLIP);
+        int written = 0, fromSwf = 0;
         for (int n = 1; ; n++) {
             File s = new File(skins, n + ".png"), e = new File(ends, n + ".png");
             if (!s.exists()) break;
             String nn = String.format("%02d", n);
             File tile = new File(out, "tile_" + nn + ".png"), end = new File(out, "end_" + nn + ".png");
+            BufferedImage rs = raw == null || n > skinFrames.size() ? null : raw.frameBitmap(skinFrames.get(n - 1));
+            BufferedImage re = raw == null || n > endFrames.size() ? null : raw.frameBitmap(endFrames.get(n - 1));
+            if (rs != null && rs.getWidth() == TILE_W && rs.getHeight() == TILE_H && re != null && re.getHeight() == TILE_H) {
+                ImageIO.write(rs, "png", tile);
+                ImageIO.write(re, "png", end);
+                written += 2;
+                fromSwf++;
+                continue;
+            }
             BufferedImage skin = ImageIO.read(s);
             int[] box = opaqueBox(skin);
             BufferedImage t = crop(skin, box[0], box[1], TILE_W, TILE_H);
@@ -57,7 +78,8 @@ public final class TileSkins {
                 written++;
             }
         }
-        System.out.println("  " + written + " textures de dalles écrites dans " + out);
+        System.out.println("  " + written + " textures de dalles écrites dans " + out + " (" + fromSwf
+                + " habillages depuis les bitmaps du SWF)");
     }
 
     /** {x min, y min, x max, y max} des pixels opaques. */

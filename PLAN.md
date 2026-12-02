@@ -69,8 +69,11 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    polices `hammerfest.ttf` et `satans.ttf`).
 3. Variantes du joueur : `./gradlew tools:playerVariants` puis `./export-variants.sh [variantes…]` :
    `igor`, `sandy`, `soccer1`, `soccer2`, chapeaux `head2`…`head6`, avec collier `<v>-chourou`, sans arme `<v>-lock`, et chacune avec la carotte d'Igor `<v>-carot` (sprite 479, famille 108 ou objet 102 ; cachée dans les autres).
-4. `./gradlew tools:tileSkins` : les 63 dalles et embouts depuis l'export gfx, cadrés à (5, 5) sous la marge de FFDec (habillage n = image n ; les PNG fournis
-   avec les sources sont mal numérotés).
+4. `./gradlew tools:tileSkins` : les 63 dalles et embouts (habillage n = image n ; les PNG fournis avec les sources
+   sont mal numérotés). Bitmaps d'origine lus dans `build/swf-export/gfx.xml` (`SwfBitmaps` : Lossless, DefineBits +
+   JPEGTables, JPEG2, JPEG3) : les PNG de FFDec lissent les bitmaps et les décalent d'un demi-pixel (corps flou,
+   embout d'une ligne trop bas, sans son contour du bas). Seuls les habillages vectoriels 20, 21, 41 et 42 sont cadrés
+   dans l'export FFDec, à (5, 5) sous sa marge.
 5. `./gradlew tools:packSprites` (lance `layoutSprites`) : `assets/sprites/<lib>.json` (`SpriteLibrary`) + atlas.
    - `SwfLayout` : cadres recalés sur les PNG, sous-clips « sub », clips qui jouent seuls en boucle (`LOOP_CLIPS`,
      sous-clip à une image dont l'enfant boucle), arrêts (stop, removeMovieClip, gotoAndPlay vers image ou étiquette :
@@ -143,7 +146,10 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    sur leur partie visible (`images/hd/bg/<image>.png`, cadres dans `hd.json`, `data.HdImages` ; l'image 14 est
    vide dans le SWF), chargés à la demande par `LevelRenderer` (un par vue) ; dalles et embouts dans
    `images/hd/tiles/`, dessinés à demi-taille, chaque dalle agrandie avec son embout collé à droite puis redécoupée
-   (seul, l'embout de 5 px prenait des bords différents) ; colonnes de pierre et barre du bas dans `images/hd/ui/`.
+   (seul, l'embout de 5 px prenait des bords différents), avec une marge de 8 px qui prolonge les pixels du bord
+   (`UpscaleGfx.padEdges` : collé au bord de l'image, l'embout perdait son biseau et sortait en escalier) ; l'embout
+   est agrandi précédé des colonnes 15 à 34 de sa dalle (fin du corps d'une plateforme de 2 cases), comme en jeu ;
+   colonnes de pierre et barre du bas dans `images/hd/ui/`.
    Sans `images/hd`, le jeu reprend les images à 100 %.
    Sprites de gfx : 43 clips contiennent un bitmap (décors de script : statues, portes, lits, puits du premier
    niveau `hammer_accessories`, prison, Tuberculab…, détectés dans `gfx-frozen.xml`) ; `upscaleGfx` recopie l'export

@@ -235,17 +235,41 @@ public final class UpscaleGfx {
             BufferedImage tile = ImageIO.read(t);
             File e = new File(tiles, "end_" + nn);
             BufferedImage end = e.isFile() ? ImageIO.read(e) : null;
-            int w = tile.getWidth() + (end == null ? 0 : end.getWidth());
-            int h = Math.max(tile.getHeight(), end == null ? 0 : end.getHeight());
-            BufferedImage joined = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            ImageIO.write(padEdges(tile, TILE_PAD), "png", new File(out, "t" + nn));
+            if (end == null) continue;
+            // embout : précédé des colonnes de la dalle qui le précèdent en jeu (plateforme de 2 cases : corps coupé à
+            // 40 - 5 px), pas de la dernière colonne de l'image (un contour, qui laissait un liseré sur son bord gauche)
+            int from = Math.max(0, END_CONTEXT_TO - END_CONTEXT), to = Math.min(tile.getWidth(), END_CONTEXT_TO);
+            BufferedImage joined = new BufferedImage(to - from + end.getWidth(), Math.max(tile.getHeight(), end.getHeight()),
+                    BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g = joined.createGraphics();
-            g.drawImage(tile, 0, 0, null);
-            if (end != null) g.drawImage(end, tile.getWidth(), 0, null);
+            g.drawImage(tile.getSubimage(from, 0, to - from, tile.getHeight()), 0, 0, null);
+            g.drawImage(end, to - from, 0, null);
             g.dispose();
-            ImageIO.write(joined, "png", new File(out, nn));
-            if (end != null) n++;
+            ImageIO.write(padEdges(joined, TILE_PAD), "png", new File(out, "e" + nn));
+            n++;
         }
         return n;
+    }
+
+    /**
+     * Marge autour des dalles assemblées, faite en prolongeant les pixels du bord : waifu2x traite mal les bords de
+     * l'image (l'embout, collé au bord droit, perdait son biseau et sortait en escalier) ; une marge transparente
+     * rendait, elle, les bords haut et bas semi-transparents.
+     */
+    static final int TILE_PAD = 8;
+    /** Colonnes de la dalle collées devant l'embout pour l'agrandir : de 15 à 34 (fin du corps d'une plateforme de 2 cases). */
+    static final int END_CONTEXT = 20, END_CONTEXT_TO = 35;
+
+    static BufferedImage padEdges(BufferedImage img, int pad) {
+        int w = img.getWidth(), h = img.getHeight();
+        BufferedImage o = new BufferedImage(w + 2 * pad, h + 2 * pad, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < o.getHeight(); y++) {
+            for (int x = 0; x < o.getWidth(); x++) {
+                o.setRGB(x, y, img.getRGB(Math.max(0, Math.min(w - 1, x - pad)), Math.max(0, Math.min(h - 1, y - pad))));
+            }
+        }
+        return o;
     }
 
     /** Redécoupe les assemblages agrandis ({@link #joinTiles}) en {@code tile_NN.png} et {@code end_NN.png}. */
@@ -254,13 +278,15 @@ public final class UpscaleGfx {
         if (files == null) return;
         for (File t : files) {
             String nn = t.getName().substring("tile_".length());
-            BufferedImage tile = ImageIO.read(t), big = ImageIO.read(new File(ai, nn));
-            int tw = tile.getWidth() * SCALE, th = tile.getHeight() * SCALE;
-            ImageIO.write(copy(big, 0, 0, tw, th), "png", new File(out, t.getName()));
+            BufferedImage tile = ImageIO.read(t), big = ImageIO.read(new File(ai, "t" + nn));
+            int tw = tile.getWidth() * SCALE, th = tile.getHeight() * SCALE, p = TILE_PAD * SCALE;
+            ImageIO.write(copy(big, p, p, tw, th), "png", new File(out, t.getName()));
             File e = new File(tiles, "end_" + nn);
             if (e.isFile()) {
-                BufferedImage end = ImageIO.read(e);
-                ImageIO.write(copy(big, tw, 0, end.getWidth() * SCALE, end.getHeight() * SCALE), "png", new File(out, e.getName()));
+                BufferedImage end = ImageIO.read(e), joined = ImageIO.read(new File(ai, "e" + nn));
+                int ctx = Math.min(tile.getWidth(), END_CONTEXT_TO) - Math.max(0, END_CONTEXT_TO - END_CONTEXT);
+                ImageIO.write(copy(joined, p + ctx * SCALE, p, end.getWidth() * SCALE, end.getHeight() * SCALE), "png",
+                        new File(out, e.getName()));
             }
         }
     }
