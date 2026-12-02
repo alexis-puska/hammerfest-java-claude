@@ -20,6 +20,7 @@ public class Lwjgl3Launcher {
         File dir = jarDirectory();
         if (dir != null) System.setProperty(HammerfestGame.SAVE_DIR_PROPERTY, dir.getAbsolutePath());
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> logCrash(dir, e));
+        preferHighPerformanceGpu();
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
             config.setTitle("Hammerfest " + hammerfest.Version.NAME);
@@ -39,6 +40,45 @@ public class Lwjgl3Launcher {
             logCrash(dir, e);
             throw e;
         }
+    }
+
+    /** Préférences graphiques par application de Windows (Paramètres > Affichage > Paramètres graphiques). */
+    static final String GPU_PREFS_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
+
+    /**
+     * PC hybride (carte intégrée + carte dédiée) : demande à Windows la carte « Hautes performances » pour
+     * Hammerfest.exe (paquet jpackage, la JVM tourne dans ce processus). Windows lit la préférence au démarrage du
+     * processus : elle vaut à partir du lancement suivant. Rien n'est écrit si une préférence existe déjà (choix de
+     * l'utilisateur, même « Économie d'énergie »), ni pour java.exe / javaw.exe (toutes les applications Java du
+     * poste seraient touchées). Les symboles NvOptimusEnablement / AmdPowerXpressRequestHighPerformance ne sont pas
+     * possibles : l'exe est le lanceur natif généré par jpackage.
+     */
+    static void preferHighPerformanceGpu() {
+        try {
+            if (!System.getProperty("os.name", "").toLowerCase().startsWith("windows")) return;
+            String exe = ProcessHandle.current().info().command().orElse(null);
+            if (exe == null) return;
+            String name = new File(exe).getName().toLowerCase();
+            if (name.equals("java.exe") || name.equals("javaw.exe")) return;
+            if (runReg("query", GPU_PREFS_KEY, "/v", exe) == 0) return;
+            runReg("add", GPU_PREFS_KEY, "/v", exe, "/t", "REG_SZ", "/d", "GpuPreference=2;", "/f");
+        } catch (Throwable ignored) {
+            // jamais bloquant : le jeu tourne aussi sur la carte intégrée
+        }
+    }
+
+    /** Lance reg.exe (sans fenêtre de console visible, sortie ignorée) ; code de sortie, -1 si trop long. */
+    static int runReg(String... args) throws Exception {
+        String[] cmd = new String[args.length + 1];
+        cmd[0] = "reg";
+        System.arraycopy(args, 0, cmd, 1, args.length);
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) {
+            p.destroy();
+            return -1;
+        }
+        return p.exitValue();
     }
 
     /** Fréquence de l'écran principal (Hz), 60 si elle est inconnue. */

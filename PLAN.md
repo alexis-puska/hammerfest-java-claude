@@ -45,6 +45,10 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
 - `./gradlew lwjgl3:packageWindows` : application autonome sans Java installé (jpackage + jlink) :
   `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-<version>-windows.zip` (version : `projectVersion`) (zip sans sauvegarde ; la sauvegarde de l'exe,
   `dist/Hammerfest/app/save.json`, est conservée d'une reconstruction à l'autre).
+  Sur un PC hybride (carte intégrée + dédiée), `Hammerfest.exe` demande la carte « Hautes performances » à Windows
+  (`Lwjgl3Launcher.preferHighPerformanceGpu` : valeur `GpuPreference=2;` dans
+  `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, écrite seulement si absente, effective au lancement suivant ;
+  rien pour java.exe/javaw.exe).
 - CI GitHub Actions (`.github/workflows/build.yml`, runner Windows) : `build` + `lwjgl3:packageWindows` à chaque PR
   et push sur `main`, fichiers joints au run ; un push sur `main` les publie dans la pré-release glissante `latest`
   (tag déplacé à chaque fois), cible des liens « Télécharger » du README.

@@ -18,7 +18,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - `./gradlew lwjgl3:run` : lancer le jeu (dossier de travail `assets/`, `save.json` y est écrit).
 - `./gradlew build` : compiler et lancer les tests.
 - `./gradlew lwjgl3:dist` : jar exécutable unique `dist/Hammerfest.jar` (double-clic ; Java 17+ requis ; `save.json` et `hammerfest-erreur.log` écrits à côté du jar).
-- `./gradlew lwjgl3:packageWindows` : application Windows autonome sans Java installé (jpackage + jlink) : `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-<version>-windows.zip` ; sauvegarde dans `dist/Hammerfest/app/`.
+- `./gradlew lwjgl3:packageWindows` : application Windows autonome sans Java installé (jpackage + jlink) : `dist/Hammerfest/Hammerfest.exe` et `dist/Hammerfest-<version>-windows.zip` ; sauvegarde dans `dist/Hammerfest/app/`. Sur PC hybride, l'exe demande la carte graphique dédiée à Windows (préférence par application, à partir du 2e lancement).
 - Version du jeu : `projectVersion` de `gradle.properties` (écran titre, titre de la fenêtre, nom du zip, release GitHub), lue par `hammerfest.Version` ; à augmenter à chaque lot de corrections livré (0.2.0 → 0.2.1…, 0.3.0 pour une grosse évolution). Ne pas confondre avec `Net.PROTOCOL_VERSION` (compatibilité en ligne), à augmenter quand les messages réseau ou `RenderFrame` changent.
 - CI GitHub Actions (`.github/workflows/build.yml`, runner Windows) : `build` + `lwjgl3:packageWindows` à chaque PR et push sur `main` ; un push sur `main` remplace les fichiers de la pré-release `latest` (liens « Télécharger » du README).
 - `./gradlew tools:convertData` : régénérer `assets/data/**.json` depuis les XML ; `./gradlew tools:copyAssets` : copier images et sons.
