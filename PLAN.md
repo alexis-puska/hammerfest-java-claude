@@ -221,7 +221,10 @@ agrandie.
   alertes (« VITE ! », boss…), carte (C), pause avec aide, musique et bruitages, particules ; effets d'origine
   (`FxPlayer` : échelle, rotation, alpha, fusion overlay ; reflet `shine`, poussière `dust`, gouttes de pluie),
   flèche « niveau suivant » (`Game.exitArrow`), flèche d'entrée (5 rebonds), pointeur du tutoriel, messages « Clé
-  requise » / « Utilise », nuage de la poupée Guu, nuages du talisman scorpide ; points gagnés (clip popScore : couleur
+  requise » / « Utilise », clips collés aux entités (`Entity.stick` : position élastique calculée par la
+  simulation, `RenderFrame.stickers`) : malédictions du joueur (clip « curse » à 70 %, `Player.curse`, objets 22, 88,
+  90, 91, 95, 114), nuage de la poupée Guu, provocation de l'ananas ; lueur du bonbon fantôme (objet 86,
+  `Entity.glow`, `RenderFrame.glows` : silhouette teintée décalée d'1 px dans 4 directions, `GameView.drawGlow`) ; nuages du talisman scorpide ; points gagnés (clip popScore : couleur
   et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
   maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
 - **Frigo, quêtes, statistiques** : `Profile.applyResult` en fin de partie (Apprentissage exclu).

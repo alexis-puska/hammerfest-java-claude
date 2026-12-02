@@ -46,6 +46,11 @@ public abstract class Entity {
     /** Filtre de couleur (setColorHex) : intensité 0..100 et couleur 0xRRGGBB. */
     public double colorAlpha;
     public int colorHex;
+    /**
+     * Lueur autour du dessin (filtre GlowFilter, force 100, flou 2 : contour d'environ 1 px), 0 = aucune, sinon
+     * opacité en % (bits 24 à 31) et couleur 0xRRGGBB (bonbon fantôme, objet 86).
+     */
+    public int glow;
 
     /** Déformation du sous-clip en cours (sinon l'instantané ne l'envoie pas). */
     public boolean hasSubTransform() {
@@ -58,6 +63,43 @@ public abstract class Entity {
         colorHex = col;
     }
     public boolean visible = true;
+
+    // ------------------------------------------------------------------ clip collé (Entity.stick / unstick)
+
+    /** {@link #sticker} : nuage de la poupée Guu (hammer_fx_cloud, objet 100). */
+    public static final int STICK_GUU = 100;
+    /** Clip collé à l'entité : 0 aucun, 1 à 9 image du clip « curse » (Data.CURSE_*), {@link #STICK_GUU}. */
+    public int sticker;
+    /**
+     * Position du clip collé (coordonnées du jeu). Attaché en (0, 0) comme tout clip Flash, il rejoint l'entité à
+     * chaque endUpdate : aussitôt, ou avec retard élastique (setElaStick, « algo du cameraman bourré »).
+     */
+    public double stickPosX, stickPosY;
+    double stickerX, stickerY, elaStickFactor;
+    boolean fl_elastick;
+
+    /** Colle un clip à l'entité, décalé de (ox, oy) ; remplace le précédent (Entity.stick). */
+    public void stick(int kind, double ox, double oy) {
+        sticker = kind;
+        stickerX = ox;
+        stickerY = oy;
+        fl_elastick = false;
+        stickPosX = 0;
+        stickPosY = 0;
+    }
+
+    /** Retard élastique du clip collé : la distance restante est réduite du facteur f à chaque image. */
+    public void setElaStick(double f) {
+        if (fl_elastick) return;
+        elaStickFactor = f;
+        fl_elastick = true;
+        stickerX *= f;
+        stickerY *= f;
+    }
+
+    public void unstick() {
+        sticker = 0;
+    }
 
     public int types;
     public int uniqId;
@@ -135,6 +177,7 @@ public abstract class Entity {
     }
 
     public void destroy() {
+        unstick();
         fl_kill = true;
         fl_destroy = true;
         for (int i = 0; i < 32; i++) {
@@ -219,5 +262,14 @@ public abstract class Entity {
         updateCoords();
         oldX = x;
         oldY = y;
+        if (sticker != 0) {
+            if (fl_elastick) {
+                stickPosX += (x - stickPosX) * elaStickFactor + stickerX;
+                stickPosY += (y - stickPosY) * elaStickFactor + stickerY;
+            } else {
+                stickPosX = x + stickerX;
+                stickPosY = y + stickerY;
+            }
+        }
     }
 }

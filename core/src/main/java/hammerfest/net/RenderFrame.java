@@ -87,12 +87,18 @@ public class RenderFrame {
     /** Rotation du sous-clip intérieur par entité (lame de la scie), null si aucune entité n'en a. */
     public float[] innerRotations;
     public int[] tints;
+    /** Lueur de chaque entité (Entity.glow : opacité % << 24 | couleur), null si aucune n'en a. */
+    public int[] glows;
     /** Bulles de bouclier visibles : x, y. */
     public float[] shields;
     /** Blocs de glace : x, y, échelle x, échelle y. */
     public float[] ice;
     /** Icônes ninja : x, y, image. */
     public float[] ninja;
+    /** Clips collés aux entités (Entity.sticker) : x, y, genre (1 à 9 image du clip « curse », 100 nuage de Guu). */
+    public float[] stickers;
+    /** Entité ({@link #ids}) de chaque clip collé. */
+    public int[] stickerIds;
     /**
      * Entité ({@link #ids}) de chaque bulle de bouclier, bloc de glace et icône ninja : le client leur applique le
      * décalage de son interpolation et de sa prédiction ({@link #follow}), sinon ils sautent d'un instantané à l'autre
@@ -264,6 +270,8 @@ public class RenderFrame {
         f.extras = new int[n];
         List<Float> shields = new ArrayList<>(), ice = new ArrayList<>(), ninja = new ArrayList<>();
         List<Integer> shieldIds = new ArrayList<>(), iceIds = new ArrayList<>(), ninjaIds = new ArrayList<>();
+        List<Float> stickers = new ArrayList<>();
+        List<Integer> stickerIds = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             Animator a = shown.get(i);
             f.ids[i] = a.uniqId;
@@ -272,6 +280,12 @@ public class RenderFrame {
             f.subs[i] = (short) a.subFrame;
             f.xs[i] = (float) (a.x + a.drawDx);
             f.ys[i] = (float) (a.y + a.yOffset + a.drawDy);
+            if (a.sticker != 0) {
+                stickers.add((float) a.stickPosX);
+                stickers.add((float) a.stickPosY);
+                stickers.add((float) a.sticker);
+                stickerIds.add(a.uniqId);
+            }
             if (a.hasSubTransform()) {
                 if (f.subTransforms == null) {
                     f.subTransforms = new float[n * 5];
@@ -297,6 +311,10 @@ public class RenderFrame {
                 if (f.tints == null) f.tints = new int[n];
                 f.tints[i] = ((int) Math.round(Math.min(100, a.colorAlpha)) << 24) | (a.colorHex & 0xffffff);
             }
+            if (a.glow != 0) {
+                if (f.glows == null) f.glows = new int[n];
+                f.glows[i] = a.glow;
+            }
             f.xscales[i] = (float) (a.xscale / 100.0);
             f.scales[i] = (float) a.scaleFactor;
             if (a instanceof Player && ((Player) a).fl_portalSuck) f.scales[i] = (float) (Math.abs(a.xscale) / 100.0); // aspiré
@@ -308,7 +326,6 @@ public class RenderFrame {
                 extra = (p.skin & 0xff) | ((p.head & 0x7f) << 9) | (((p.currentWeapon + 1) & 0xff) << 16)
                         | (p.fl_chourou ? 1 << 24 : 0)
                         | (p.fl_carot ? EXTRA_CAROT : 0)
-                        | (p.specialMan.active(100) ? 1 << 25 : 0) // nuage de la poupée Guu
                         | (p.specialMan.active(84) ? EXTRA_CLOUDS : 0);
                 if (p.fl_shield && !p.fl_kill && !(p.shieldTimer <= Const.SECOND * 3 && (g.cycle / 2) % 2 == 1)) {
                     shields.add((float) p.shieldX);
@@ -354,6 +371,8 @@ public class RenderFrame {
         f.shieldIds = ints(shieldIds);
         f.iceIds = ints(iceIds);
         f.ninjaIds = ints(ninjaIds);
+        f.stickers = floats(stickers);
+        f.stickerIds = ints(stickerIds);
 
         // décors des scripts et portails flottants (pendant le défilement : ceux du nouveau niveau, posés par la
         // 1re lecture de son script ; ceux du niveau quitté sont gardés par le rendu)
@@ -497,7 +516,7 @@ public class RenderFrame {
     }
 
     /**
-     * Bulles de bouclier, glaçons et icônes ninja de {@code shown} déplacés comme leur entité entre l'état
+     * Bulles de bouclier, glaçons, icônes ninja et clips collés de {@code shown} déplacés comme leur entité entre l'état
      * {@code received} et l'image {@code shown} (après {@link #interpolate}, et la prédiction du client en ligne).
      */
     public static void attach(RenderFrame received, RenderFrame shown) {
@@ -505,6 +524,7 @@ public class RenderFrame {
         shown.shields = follow(received, shown, received.shields, received.shieldIds, 3);
         shown.ice = follow(received, shown, received.ice, received.iceIds, 4);
         shown.ninja = follow(received, shown, received.ninja, received.ninjaIds, 3);
+        shown.stickers = follow(received, shown, received.stickers, received.stickerIds, 3);
     }
 
     /** Copie superficielle (tableaux partagés). */

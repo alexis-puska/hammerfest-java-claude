@@ -75,6 +75,9 @@ public final class Const {
     /** Fonds d'ambiance (Data.BG_*), images du clip hammer_special_bg (id + 1). */
     public static final int BG_STAR = 0, BG_ORANGE = 2, BG_CONSTEL = 5, BG_GHOSTS = 7, BG_PYRAMID = 9,
             BG_SINGER = 10, BG_STORM = 11, BG_GUU = 12;
+    /** Malédictions (Data.CURSE_*) : image du clip « curse » affiché au-dessus du joueur (Player.curse). */
+    public static final int CURSE_PEACE = 1, CURSE_SHRINK = 2, CURSE_SLOW = 3, CURSE_TAUNT = 4, CURSE_MULTIPLY = 5,
+            CURSE_FALL = 6, CURSE_MARIO = 7;
     public static final double SCORE_ITEM_TIMER = 12 * 32;
     /** Data.RARITY : poids de tirage par indice de rareté. */
     public static final int[] RARITY = {0, 2000, 1000, 300, 100, 10, 1, 60};

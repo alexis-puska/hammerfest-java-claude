@@ -255,4 +255,47 @@ class SpecialManagerTest {
         assertTrue(g2.players().get(0).fl_carot, "famille 108 : carotte dès le début");
         assertTrue(carrotShown(g2));
     }
+
+    /**
+     * Malédictions (Player.curse) : icône « curse » collée 50 px au-dessus du joueur, qui le rejoint depuis (0, 0)
+     * avec retard élastique ; une nouvelle remplace la précédente, la fin de l'effet la retire.
+     */
+    @Test
+    void cursesStickAnIconAboveThePlayer() {
+        Game g = game(1, false);
+        Player p = g.players().get(0);
+        pick(g, 95, -1); // sac à thunes
+        assertEquals(Const.CURSE_MULTIPLY, p.sticker);
+        GameTest.run(g, 1, 0);
+        assertTrue(p.stickPosX < p.x, "attachée en (0, 0), elle part de la gauche");
+        GameTest.run(g, Const.SECOND * 2, 0);
+        assertEquals(p.x, p.stickPosX, 0.5);
+        assertEquals(p.y - Const.CASE_HEIGHT * 2.5, p.stickPosY, 0.5);
+        assertEquals(3, hammerfest.net.RenderFrame.capture(g, java.util.List.of(), false).stickers.length, "transmise au rendu");
+
+        pick(g, 22, -1); // chaussure pourrie : remplace l'icône, la retire à la fin de l'effet
+        assertEquals(Const.CURSE_SLOW, p.sticker);
+        GameTest.run(g, Const.SECOND * 41, 0);
+        assertEquals(0, p.sticker);
+
+        pick(g, 100, -1); // poupée Guu : nuage 80 px au-dessus
+        assertEquals(hammerfest.sim.entity.Entity.STICK_GUU, p.sticker);
+        GameTest.run(g, Const.SECOND * 2, 0);
+        assertEquals(p.y - 80, p.stickPosY, 0.5);
+    }
+
+    /** Bonbon fantôme (objet 86) : lueur bleue à 50 % autour du joueur, orange autour des ennemis, retirées après 60 s. */
+    @Test
+    void ghostCandyGlowsUntilItEnds() {
+        Game g = game(1, true);
+        Player p = g.players().get(0);
+        pick(g, 86, -1);
+        assertEquals(50 << 24 | 0x8cc0ff, p.glow);
+        Bad b = (Bad) g.getOne(Const.BAD_CLEAR);
+        assertEquals(100 << 24 | 0xff5500, b.glow);
+        assertNotNull(hammerfest.net.RenderFrame.capture(g, java.util.List.of(), false).glows, "transmise au rendu");
+        b.destroy();
+        GameTest.run(g, Const.SECOND * 61, 0);
+        assertEquals(0, p.glow);
+    }
 }

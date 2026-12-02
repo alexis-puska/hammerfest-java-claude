@@ -347,33 +347,38 @@ public final class GameView implements Disposable {
         }
     }
 
-    /** Nuages de la poupée Guu par joueur (identifiant) : x, y, âge. */
-    private final java.util.Map<Integer, float[]> guuClouds = new java.util.HashMap<>();
+    /** Âge (cycles) du nuage de la poupée Guu de chaque entité qui en porte un (son animation). */
+    private final java.util.Map<Integer, Long> guuAges = new java.util.HashMap<>();
 
-    /**
-     * SpecialManager (objet 100) : hammer_fx_cloud collé 80 px au-dessus du joueur avec retard élastique
-     * (Entity.setElaStick(0.4) : pos += (cible - pos) × 0,4 - 32).
-     */
     private void tickGuuClouds(RenderFrame f) {
         java.util.Set<Integer> alive = new java.util.HashSet<>();
-        for (int i = 0; f.ids != null && i < f.ids.length; i++) {
-            if ((f.extras[i] & (1 << 25)) == 0) continue;
-            alive.add(f.ids[i]);
-            float[] c = guuClouds.get(f.ids[i]);
-            if (c == null) guuClouds.put(f.ids[i], new float[]{f.xs[i], f.ys[i] - 80, 0});
-            else {
-                c[0] += (f.xs[i] - c[0]) * 0.4f;
-                c[1] += (f.ys[i] - c[1]) * 0.4f - 32;
-                c[2]++;
-            }
+        for (int k = 0; f.stickers != null && f.stickerIds != null && k < f.stickerIds.length; k++) {
+            if ((int) f.stickers[k * 3 + 2] != hammerfest.sim.entity.Entity.STICK_GUU) continue;
+            alive.add(f.stickerIds[k]);
+            guuAges.merge(f.stickerIds[k], 1L, Long::sum);
         }
-        guuClouds.keySet().retainAll(alive);
+        guuAges.keySet().retainAll(alive);
     }
 
-    private void drawGuuClouds(RenderFrame f) {
-        for (float[] c : guuClouds.values()) {
-            sprites.draw(batch, "hammer_fx_cloud", -1, sprites.playFrame("hammer_fx_cloud", (long) c[2]),
-                    LevelRenderer.X_OFFSET + c[0], c[1], 1, 1, LevelRenderer.DOC_HEIGHT);
+    /**
+     * Clips collés aux entités (Entity.stick, position élastique calculée par la simulation) : nuage de la poupée Guu
+     * (hammer_fx_cloud, DP_PLAYER) ou, {@code curses}, clip « curse » (DP_FX) : malédiction du joueur, provocation de l'ananas.
+     */
+    private void drawStickers(RenderFrame f, boolean curses) {
+        for (int k = 0; f.stickers != null && f.stickerIds != null && k < f.stickerIds.length; k++) {
+            float x = LevelRenderer.X_OFFSET + f.stickers[k * 3], y = f.stickers[k * 3 + 1];
+            int kind = (int) f.stickers[k * 3 + 2];
+            if (kind == hammerfest.sim.entity.Entity.STICK_GUU) {
+                if (curses) continue;
+                long age = guuAges.getOrDefault(f.stickerIds[k], 0L);
+                sprites.draw(batch, "hammer_fx_cloud", -1, sprites.playFrame("hammer_fx_cloud", age), x, y, 1, 1,
+                        LevelRenderer.DOC_HEIGHT);
+            } else if (curses) {
+                // malédiction du joueur à 70 % (Player.curse) ; provocation de l'ananas opaque (Ananas.startAttack)
+                batch.setColor(1, 1, 1, kind == hammerfest.sim.Const.CURSE_TAUNT ? 1f : 0.7f);
+                sprites.draw(batch, "curse", -1, kind, x, y, 1, 1, LevelRenderer.DOC_HEIGHT);
+                batch.setColor(1, 1, 1, 1);
+            }
         }
     }
 
@@ -551,9 +556,10 @@ public final class GameView implements Disposable {
             drawStormClouds(f, false); // talisman scorpide : DP_SPRITE_BACK_LAYER
             drawFloatingPortals(f);
             drawEntities(f);
-            drawGuuClouds(f);
+            drawStickers(f, false);
             particles.render(batch, LevelRenderer.X_OFFSET, LevelRenderer.DOC_HEIGHT);
             fx.render(batch, LevelRenderer.X_OFFSET, LevelRenderer.DOC_HEIGHT);
+            drawStickers(f, true);
             drawExtendSeqs();
             // colonnes (View._top, DP_TOP_LAYER) puis décors du dessus (_sprite_top, DP_SPRITE_TOP_LAYER) : les
             // rochers du niveau 1 recouvrent le haut des colonnes
@@ -774,6 +780,34 @@ public final class GameView implements Disposable {
         return v;
     }
 
+    /**
+     * Lueur de l'entité i (GlowFilter du bonbon fantôme : force 100, flou 2) : sa silhouette dans la couleur de la
+     * lueur, décalée d'1 px dans les 4 directions, sous le dessin, d'où un contour d'environ 1 px.
+     */
+    private void drawGlow(RenderFrame f, int i, String link, float x, com.badlogic.gdx.graphics.glutils.ShaderProgram shader) {
+        int g = f.glows[i];
+        if (tint.forTint(batch, 100 << 24 | (g & 0xffffff)) == null) return;
+        batch.setColor(1, 1, 1, f.alphas[i] * Math.min(100, (g >>> 24) & 0xff) / 100f);
+        sprites.innerRotation = f.innerRotations != null ? f.innerRotations[i] : Float.NaN;
+        for (int k = 0; k < 4; k++) {
+            float ox = k == 0 ? -1 : k == 1 ? 1 : 0, oy = k == 2 ? -1 : k == 3 ? 1 : 0;
+            sprites.draw(batch, link, f.anims[i], f.subs[i], x + ox, f.ys[i] + oy,
+                    f.xscales[i], f.scales[i], f.rotations[i], LevelRenderer.DOC_HEIGHT, f.subTransforms, i * 5);
+        }
+        sprites.innerRotation = Float.NaN;
+        // retour au shader de l'entité (écharpe du joueur, teinte) ou à celui par défaut
+        if (shader != null) {
+            if (f.tints != null && f.tints[i] != 0 && !(i >= f.backEntities && i < f.backEntities + f.playerEntities)) {
+                tint.forTint(batch, f.tints[i]);
+            } else {
+                int weapon = ((f.extras[i] >> 16) & 0xff) - 1;
+                scarf.forWeapon(batch, weapon);
+            }
+        } else {
+            batch.setShader(null);
+        }
+    }
+
     private void drawEntities(RenderFrame f) {
         if (f.ids == null) return;
         int firstPlayer = f.backEntities, endPlayers = firstPlayer + f.playerEntities; // joueurs : [first, end)
@@ -801,6 +835,7 @@ public final class GameView implements Disposable {
             if (born == null) births.put(f.ids[i], born = (long) f.cycle);
             sprites.animClock = Math.max(0, f.cycle - born);
             if (shader == null && f.tints != null && f.tints[i] != 0) shader = tint.forTint(batch, f.tints[i]); // posé par forTint
+            if (f.glows != null && f.glows[i] != 0) drawGlow(f, i, link, x, shader);
             batch.setColor(1, 1, 1, f.alphas[i]);
             sprites.innerRotation = f.innerRotations != null ? f.innerRotations[i] : Float.NaN;
             sprites.visibleParts.clear(); // couches à la demande : balle de la fraise, morceaux du tas de la framboise

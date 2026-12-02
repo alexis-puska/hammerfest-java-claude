@@ -148,6 +148,12 @@ public class Player extends Physics {
     }
 
     /** Player.attack : pose la bombe de l'arme courante, ou tire. */
+    /** Malédiction affichée au-dessus du joueur (Player.curse) : clip « curse » à l'image id, à 70 %, élastique. */
+    public void curse(int id) {
+        stick(id, 0, -CASE_HEIGHT * 2.5);
+        setElaStick(0.25);
+    }
+
     public Entity attack() {
         if (specialMan.active(91) || specialMan.active(85)) return null; // malédiction de paix
         if (currentWeapon <= 0) return null;

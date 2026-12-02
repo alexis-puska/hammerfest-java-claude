@@ -478,6 +478,7 @@ public final class Fruits {
             super.freeze(d);
             fallFactor *= 1.5;
             fl_attack = false;
+            unstick();
         }
 
         @Override
@@ -485,6 +486,7 @@ public final class Fruits {
             super.knock(d);
             fallFactor *= 1.5;
             fl_attack = false;
+            unstick();
         }
 
         @Override
@@ -516,6 +518,7 @@ public final class Fruits {
             fl_loop = true;
             setNext(0, -10, SECOND * 0.9, ACTION_MOVE);
             fl_attack = true;
+            stick(CURSE_TAUNT, 0, -CASE_HEIGHT * 2.5); // icône de provocation (clip « curse », image 4)
         }
 
         void attack() {
@@ -534,6 +537,7 @@ public final class Fruits {
                 e.destroy();
             }
             fl_attack = false;
+            unstick();
         }
 
         @Override

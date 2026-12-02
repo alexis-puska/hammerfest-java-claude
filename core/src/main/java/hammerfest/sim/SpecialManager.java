@@ -247,17 +247,18 @@ public class SpecialManager {
                 hammerfest.sim.entity.PlayerShots.create(game, WEAPON_S_FIRE, item.x, item.y).moveRight(8);
                 break;
             case 20: scatter(item, 0, 5, () -> game.random(4)); break;
-            case 21: {
-                game.attachBg(BG_SINGER, -1, SECOND * 3);
+            case 21: { // enceinte : le fond n'apparaît que s'il y a un ennemi à tuer
                 Entity b = game.getOne(BAD_CLEAR);
                 if (b != null) {
                     game.fx("hammer_fx_pop", b.x, b.y - CASE_HEIGHT);
                     ((Bad) b).forceKill(Double.NaN);
+                    game.attachBg(BG_SINGER, -1, SECOND * 3);
                 }
                 break;
             }
             case 22:
                 interrupt(7);
+                player.curse(CURSE_SLOW);
                 player.speedFactor = 0.6;
                 temporary(id, SECOND * 40);
                 break;
@@ -360,9 +361,11 @@ public class SpecialManager {
                 hammerfest.sim.entity.shoot.Hammer.attach(game, player);
                 temporary(id, Double.NaN);
                 break;
-            case 86:
+            case 86: // bonbon fantôme : lueur bleue à 50 % autour du joueur, orange autour des ennemis présents
+                player.glow = 50 << 24 | 0x8cc0ff;
                 temporary(id, SECOND * 60);
                 game.attachBg(BG_GHOSTS, -1, SECOND * 57);
+                for (Entity b : game.getList(BAD)) b.glow = 100 << 24 | 0xff5500;
                 break;
             case 87: {
                 Entity bad = game.getOne(BAD_CLEAR);
@@ -375,6 +378,7 @@ public class SpecialManager {
                 break;
             }
             case 88:
+                player.curse(CURSE_SHRINK);
                 game.shine(player.x, player.y);
                 player.scale(50);
                 temporary(id, SECOND * 30);
@@ -382,13 +386,17 @@ public class SpecialManager {
             case 89: { // un ennemi devient un tzongre (50 000 points à attraper)
                 Entity e = game.getOne(BAD_CLEAR);
                 if (e != null) {
-                    hammerfest.sim.entity.bad.Fruits.attach(game, 15, e.x - CASE_WIDTH * 0.5, e.y - CASE_HEIGHT * 2);
+                    hammerfest.sim.entity.bad.Fruits.attach(game, 15, e.x, e.y - CASE_HEIGHT); // Tzongre.attach(e.x, e.y - 20)
                     e.destroy();
                 }
                 break;
             }
-            case 90: temporary(id, SECOND * 40); break;
+            case 90:
+                temporary(id, SECOND * 40);
+                player.curse(CURSE_FALL);
+                break;
             case 91:
+                player.curse(CURSE_PEACE);
                 game.shine(player.x, player.y);
                 temporary(id, SECOND * 15);
                 break;
@@ -411,15 +419,20 @@ public class SpecialManager {
                 global(id);
                 permanent(id);
                 break;
-            case 95: permanent(id); break;
+            case 95:
+                player.curse(CURSE_MULTIPLY);
+                permanent(id);
+                break;
             case 99:
                 registerRecurring(() -> player.getScore(player, 250), SECOND * 2, true);
                 player.fl_chourou = true;
                 temporary(id, Double.NaN);
                 break;
-            case 100:
+            case 100: // poupée Guu : nuage collé 80 px au-dessus du joueur
                 temporary(id, SECOND * 30);
                 game.attachBg(BG_GUU, -1, SECOND * 30);
+                player.stick(Entity.STICK_GUU, 0, -80);
+                player.setElaStick(0.4);
                 break;
             case 101:
                 if (game.random(2) == 0) {
@@ -429,11 +442,18 @@ public class SpecialManager {
                     b.moveUp(10);
                 }
                 break;
-            case 102: // carotte
+            case 102: // carotte : déclenche l'élément de script n° 100 du niveau, remet le « dépêche-toi » à zéro
+                if (game.script != null) game.script.playById(100);
+                game.huTimer = 0;
                 player.getScore(item, 4 * 25000);
                 player.fl_carot = true;
                 break;
-            case 106: scatter(item, 1047, 5, () -> -1); break;
+            case 106: // livre champignons : 5 champignons au hasard (objets à points 1047 à 1050)
+                for (int i = 0; i < 5; i++) {
+                    ScoreItem s = ScoreItem.attach(game, item.x, item.y, 1047 + game.random(4), -1);
+                    s.moveFrom(item, 8);
+                }
+                break;
             case 107: scatter(item, 0, 5, () -> 0); break;
             case 108: warpZone(3); break;
             case 109:
@@ -441,12 +461,19 @@ public class SpecialManager {
                 game.removeRandomItem(id);
                 break;
             case 110: case 111: game.shine(item.x, item.y - CASE_HEIGHT * 0.5); break; // flocons 2 et 3
-            case 112: player.head = 4; break;
+            case 112:
+                player.head = 4;
+                player.replayAnim();
+                break;
             case 113:
                 player.getScore(item, 75000);
                 player.head = 6;
+                player.replayAnim();
                 break;
-            case 114: temporary(id, Double.NaN); break;
+            case 114:
+                temporary(id, Double.NaN);
+                player.curse(CURSE_MARIO);
+                break;
             case 116:
                 player.lives++;
                 player.getScore(item, 70000);
@@ -470,7 +497,11 @@ public class SpecialManager {
         game.clearBg();
         switch (id) {
             case 4: case 5: player.maxBombs = player.initialMaxBombs; break;
-            case 7: case 22: player.speedFactor = 1.0; break;
+            case 7: player.speedFactor = 1.0; break;
+            case 22:
+                player.speedFactor = 1.0;
+                player.unstick();
+                break;
             case 18: case 39: player.fallFactor = 1.1; break;
             case 29: if (player.currentWeapon == WEAPON_S_FIRE) player.changeWeapon(player.lastBomb); break;
             case 37: if (player.currentWeapon == WEAPON_S_ICE) player.changeWeapon(player.lastBomb); break;
@@ -487,14 +518,30 @@ public class SpecialManager {
             case 81: case 96: case 97: case 98: game.destroyList(PERFECT_ITEM); break;
             case 30: game.flipX = false; break;
             case 31: game.flipY = false; break;
-            case 88: player.scale(100); break;
-            case 100: // poupée Guu : le nuage éclate
-                game.fx("hammer_fx_pop", player.x, player.y - 80);
+            case 86:
+                for (Entity b : game.getList(BAD)) {
+                    b.alpha = 100;
+                    b.glow = 0;
+                }
+                player.glow = 0;
+                break;
+            case 88:
+                player.unstick();
+                player.scale(100);
+                break;
+            case 90: case 91: case 95: case 114: player.unstick(); break;
+            case 100: // poupée Guu : le nuage éclate là où il est
+                game.fx("hammer_fx_pop", player.stickPosX, player.stickPosY);
+                player.unstick();
                 player.scale(100);
                 break;
             case 94: game.globalActives[id] = false; break;
             case 84: clearRec(); break;
-            case 99: player.fl_chourou = false; clearRec(); break;
+            case 99:
+                player.fl_chourou = false;
+                player.replayAnim();
+                clearRec();
+                break;
             default: break;
         }
     }
