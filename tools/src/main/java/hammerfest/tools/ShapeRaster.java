@@ -19,7 +19,8 @@ import java.util.Map;
 /**
  * Dessin Java2D d'une forme SWF (DefineShape de l'XML de FFDec, {@code -swf2xml}) : remplissages unis, dégradés
  * linéaires (type 16) et radiaux (18) ; ni traits ni bitmaps (non gérés : forme ignorée en partie). Sert aux formes
- * que le jeu masque ou découpe par script et que FFDec n'exporte qu'assemblées dans leur clip.
+ * que le jeu masque ou découpe par script et que FFDec n'exporte qu'assemblées dans leur clip, et aux formes de
+ * morphing de l'intro (état de départ, que FFDec n'exporte pas avec les formes).
  *
  * <p>Coordonnées en twips. Chaque remplissage est reconstitué en chaînant ses bords orientés (fillStyle1 tel quel,
  * fillStyle0 inversé) ; un StyleChangeRecord à nouveaux styles ouvre un calque dessiné par-dessus le précédent.</p>
@@ -38,15 +39,26 @@ final class ShapeRaster {
     }
 
     private final List<Layer> layers = new ArrayList<>();
+    /** Forme de morphing (DefineMorphShape) dessinée à son état de départ (ratio 0). */
+    private final boolean morph;
 
     /** {@code shape} : élément {@code <item type="DefineShape…Tag">} de l'XML de FFDec. */
     ShapeRaster(Element shape) {
-        Element shapes = child(shape, "shapes");
+        this(child(child(shape, "shapes"), "fillStyles"), child(child(shape, "shapes"), "shapeRecords"), false);
+    }
+
+    /** État de départ d'une forme de morphing ({@code <item type="DefineMorphShapeTag">}) : couleurs et bords « start ». */
+    static ShapeRaster morphStart(Element morph) {
+        return new ShapeRaster(child(morph, "morphFillStyles"), child(child(morph, "startEdges"), "shapeRecords"), true);
+    }
+
+    private ShapeRaster(Element fillHolder, Element records, boolean morph) {
+        this.morph = morph;
         Layer layer = new Layer();
-        readFills(child(shapes, "fillStyles"), layer);
+        readFills(fillHolder, layer);
         layers.add(layer);
         int x = 0, y = 0, f0 = 0, f1 = 0;
-        for (Element r : items(child(shapes, "shapeRecords"))) {
+        for (Element r : items(records)) {
             switch (r.getAttribute("type")) {
                 case "StyleChangeRecord" -> {
                     if ("true".equals(r.getAttribute("stateNewStyles"))) {
@@ -129,18 +141,18 @@ final class ShapeRaster {
         return ((long) x << 32) ^ (y & 0xffffffffL);
     }
 
-    private static void readFills(Element wrapper, Layer l) {
+    private void readFills(Element wrapper, Layer l) {
         if (wrapper == null) return;
         Element arr = child(wrapper, "fillStyles");
         if (arr == null) return;
         for (Element fs : items(arr)) l.fills.add(paint(fs));
     }
 
-    private static Paint paint(Element fs) {
+    private Paint paint(Element fs) {
         int type = intAttr(fs, "fillStyleType");
-        if (type == 0) return color(child(fs, "color"));
+        if (type == 0) return color(child(fs, morph ? "startColor" : "color"));
         if (type != 16 && type != 18) return null; // bitmaps, dégradé à foyer : non gérés
-        Element m = child(fs, "gradientMatrix");
+        Element m = child(fs, morph ? "startGradientMatrix" : "gradientMatrix");
         boolean scaled = "true".equals(m.getAttribute("hasScale"));
         AffineTransform t = new AffineTransform(scaled ? dblAttr(m, "scaleX") : 1, dblAttr(m, "rotateSkew0"),
                 dblAttr(m, "rotateSkew1"), scaled ? dblAttr(m, "scaleY") : 1, intAttr(m, "translateX"),
@@ -149,9 +161,9 @@ final class ShapeRaster {
         float[] fr = new float[recs.size()];
         Color[] cs = new Color[recs.size()];
         for (int i = 0; i < fr.length; i++) {
-            fr[i] = intAttr(recs.get(i), "ratio") / 255f;
+            fr[i] = intAttr(recs.get(i), morph ? "startRatio" : "ratio") / 255f;
             if (i > 0 && fr[i] <= fr[i - 1]) fr[i] = Math.min(1f, fr[i - 1] + 1e-4f);
-            cs[i] = color(child(recs.get(i), "color"));
+            cs[i] = color(child(recs.get(i), morph ? "startColor" : "color"));
         }
         if (fr.length == 1) return cs[0];
         if (type == 16) {

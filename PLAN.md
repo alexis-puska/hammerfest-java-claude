@@ -53,6 +53,7 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
   et push sur `main`, fichiers joints au run ; un push sur `main` les publie dans la pré-release glissante `latest`
   (tag déplacé à chaque fois), cible des liens « Télécharger » du README.
 - `./gradlew tools:convertData` : JSON depuis les XML ; `./gradlew tools:copyAssets` : images (hors dalles) et sons.
+- `./export-intro.sh` (FFDec, sur le poste) puis `./gradlew tools:packIntro` : introduction (voir « Introduction »).
 
 ## Chaîne des sprites (FFDec, sur le poste)
 
@@ -177,7 +178,7 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
 ## Menus
 
 Écran titre → menu principal (souris, clavier, manette) : **Jouer** (mode, options débloquées par les quêtes, terrain
-de SoccerFest), **Partie multi**, **Frigo**, **Quêtes** (76, validées automatiquement d'après le frigo),
+de SoccerFest), **Partie multi**, **Frigo**, **Quêtes** (76, validées automatiquement d'après le frigo), **Intro**,
 **Statistiques**, **Profil** (nom de 3 à 16 caractères, obligatoire pour le multi), **Commandes**, **Options** (volumes
 musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.AudioSettings` ; tremblements de
 l'écran, `SaveData.screenShake`), **Quitter**. Langue
@@ -187,6 +188,27 @@ Récapitulatif en fin de partie (objets rangés au frigo, quêtes terminées). P
 Verdana du système (menus, parchemins), Satans (en-tête du tutoriel) ; celles de la partie (`GameView`) sont générées à
 3 fois leur taille (`Fonts.load(…, oversample)`, échelle par `Fonts.setScale`) pour rester nettes dans la fenêtre
 agrandie.
+
+## Introduction
+
+Entrée **Intro** du menu principal (`screen.IntroScreen`) : les deux animations d'origine à la suite, intro.swf
+(Tuberculoz, les fraises, Bouli changé en bonhomme de neige, 36 s) jusqu'à son `_root.gotoAndStop(2)`, puis
+introDesert.swf (marche dans le désert, 7 textes, 14 s). Échap / B / Back : retour au menu ; fin de l'intro, clic sur
+la scène (bouton d'origine qui passait l'intro), A ou Start : partie en Apprentissage. Seuls les fichiers de l'intro
+sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtlas`), libérés en quittant l'écran.
+- Données : `./export-intro.sh` (FFDec : formes à 200 % en PNG, XML des SWF, police Impact) puis
+  `./gradlew tools:packIntro` (`tools.PackIntro`) : timelines de chaque clip (placements, matrices, couleurs, masques),
+  formes dédoublonnées dans l'atlas `intro` (2 pages), formes morphées à leur état de départ (`ShapeRaster.morphStart`).
+  Fond photo de la première scène (JPEG 420×325, que FFDec étire ×2, flou) : bitmap d'origine agrandi ×2 par
+  waifu2x sur le processeur (`PackIntro.upscaledBitmaps`, résultat gardé dans `build/upscale/intro`).
+- Lecteur : `intro.IntroPlayer` rejoue les timelines à 40 images/s avec les règles du lecteur Flash (scripts des
+  images en file, parent avant enfants ; retour en arrière qui reconstruit la liste d'affichage ; propriétés posées
+  par script qui ne suivent plus la timeline ; attachMovie / removeMovieClip). Le code ActionScript (scène principale
+  `main()` par étapes, désert, petits scripts d'image) est porté à la main dans `intro.IntroScripts`.
+- Rendu : matrices et transformations de couleur Flash (shader multiplicateur + ajout), masques `clipDepth` par
+  stencil (tampon 8 bits demandé par `Lwjgl3Launcher`), textes du désert traduits (`Tr.t`) avec la police du jeu.
+- Écart : introDesert.swf n'exporte pas le clip de fondu `bFade` (le désert d'origine s'ouvrait et se coupait net) ;
+  le fondu au noir est rendu par `IntroScreen` comme dans le désert d'intro.swf. Test : `IntroPlayerTest`.
 
 ## Contrôles
 

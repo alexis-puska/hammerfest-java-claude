@@ -7,7 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import hammerfest.HammerfestGame;
 import hammerfest.ui.MenuNav;
 
-/** Menu principal : Jouer, Partie multi, Frigo, Quêtes, Statistiques, Profil, Commandes, Options, Quitter. */
+/** Menu principal : Jouer, Partie multi, Frigo, Quêtes, Intro, Statistiques, Profil, Commandes, Options, Quitter. */
 public class MainMenuScreen extends MenuScreen {
 
     public MainMenuScreen(HammerfestGame game) {
@@ -28,6 +28,7 @@ public class MainMenuScreen extends MenuScreen {
         menu.add(nav.add(button(Tr.t("Partie multi"), this::openMulti))).row();
         menu.add(nav.add(button(Tr.t("Frigo"), () -> game.show(new FridgeScreen(game))))).row();
         menu.add(nav.add(button(Tr.t("Quêtes"), () -> game.show(new QuestsScreen(game))))).row();
+        menu.add(nav.add(button(Tr.t("Intro"), () -> game.show(new IntroScreen(game))))).row();
         menu.add(nav.add(button(Tr.t("Statistiques"), () -> game.show(new StatsScreen(game))))).row();
         menu.add(nav.add(button(Tr.t("Profil / Nom du joueur"), () -> game.show(new ProfileScreen(game, null, null))))).row();
         menu.add(nav.add(button(Tr.t("Commandes"), () -> game.show(new ControlsScreen(game))))).row();

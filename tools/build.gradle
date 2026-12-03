@@ -146,6 +146,21 @@ tasks.register('compressSprites', JavaExec) {
   args sprites.absolutePath
 }
 
+// ./gradlew tools:packIntro  ->  assets/intro/intro.json, introDesert.json + atlas assets/sprites/intro.atlas
+// (export FFDec de ./export-intro.sh : XML et formes à 200 % dans build/swf-export/intro)
+tasks.register('packIntro', JavaExec) {
+  group = 'hammerfest'
+  description = "Introduction : timelines et formes d'intro.swf et introDesert.swf"
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'hammerfest.tools.PackIntro'
+  maxHeapSize = '1g'
+  // fond photo de la première scène agrandi ×2 par waifu2x sur le processeur (-Pnoise=0..3, 2 par défaut)
+  systemProperty 'hammerfest.noise', (project.findProperty('noise') ?: '2').toString()
+  args new File(swfExport, 'intro').absolutePath, assetsDir.absolutePath,
+      rootProject.file('.tools/waifu2x').absolutePath, rootProject.file('build/upscale/intro').absolutePath
+  finalizedBy 'compressSprites'
+}
+
 // ./gradlew tools:packSprites  ->  assets/sprites/<lib>.atlas + pages PNG
 tasks.register('packSprites') {
   group = 'hammerfest'

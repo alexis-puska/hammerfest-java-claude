@@ -7,7 +7,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 ## Décisions clés (détails dans PLAN.md)
 - Build : Gradle Wrapper, projet généré avec gdx-liftoff (modules `core/`, `lwjgl3/`, `tools/`), Java 17.
 - Données : JSON uniquement au runtime ; les XML d'origine ne servent que de source de conversion (`tools/`).
-- Au lancement : menus (Jouer + options, Frigo, Quêtes, Statistiques), jamais directement en partie.
+- Au lancement : menus (Jouer + options, Frigo, Quêtes, Intro, Statistiques), jamais directement en partie.
 - Sauvegarde locale dans `save.json` (frigo, quêtes, familles débloquées, stats).
 - Simulation dans `core` sans dépendance libGDX, entrées via `InputFrame` (prépare le multi).
 - Contrôles : clavier et manette de jeu (`gdx-controllers`, classe `hammerfest.input.Gamepads`), convertis tous deux en `InputFrame`. Écran Commandes (menu principal) : manette d'Igor / de Sandy, action des 11 boutons réglables (façade, gâchettes, clics des sticks, View), vibrations, zone morte (`save.ControlSettings` dans `save.json`).
@@ -24,6 +24,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - `./gradlew tools:convertData` : régénérer `assets/data/**.json` depuis les XML ; `./gradlew tools:copyAssets` : copier images et sons.
 - `./gradlew tools:packSprites` : atlas de sprites depuis l'export FFDec de `build/swf-export/` (voir PLAN.md, « Commandes sprites »).
 - `./gradlew tools:compressSprites` : pages d'atlas compressées en DXT5 (`assets/sprites/*.zktx`, générées et non versionnées, lancé automatiquement après `packSprites` et avant `lwjgl3:jar` / `lwjgl3:run`) ; le jeu les lit à la place des PNG (4 fois moins de mémoire graphique), le jar n'embarque qu'elles.
+- `./export-intro.sh` (FFDec, lancé par l'utilisateur) puis `./gradlew tools:packIntro` : introduction (intro.swf puis introDesert.swf) dans `assets/intro/*.json` et l'atlas `assets/sprites/intro.atlas` ; rejouée par `hammerfest.intro.IntroPlayer` (timelines Flash) et `IntroScripts` (ActionScript porté à la main), écran `IntroScreen` (entrée Intro du menu principal).
 - `./gradlew tools:upscaleGfx` : fonds et dalles agrandis ×2 par IA (waifu2x sur le processeur, jamais sur la carte graphique : plantage de Windows) dans `assets/images/hd/`.
 - JSON : classes de données POJO lues/écrites par Jackson (`hammerfest.json.Jsons`), jamais de JsonValue manuel.
 - Textes du portage : `Tr.t("texte français")` (`hammerfest.ui.Tr`), traductions en/es dans `assets/data/lang/ui.json` (vérifié par `TrTest`).

@@ -27,6 +27,8 @@ public class Lwjgl3Launcher {
             float scale = windowScale();
             config.setWindowedMode(Math.round(GAME_WIDTH * scale), Math.round(GAME_HEIGHT * scale));
             config.setResizable(true);
+            // tampon de stencil (8 bits) : masques des clips de l'introduction (IntroScreen)
+            config.setBackBufferConfig(8, 8, 8, 8, 16, 8, 0);
             // rendu à la fréquence de l'écran (60, 120, 144 Hz…) : la simulation reste à 32 cycles/s et l'image est
             // interpolée entre deux cycles (GameScreen). Synchronisation verticale demandée, et plafond à la fréquence
             // de l'écran : le pilote peut l'ignorer (portable Optimus : 1500 à 3000 images/s, carte graphique à fond)

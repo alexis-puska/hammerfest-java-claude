@@ -182,6 +182,23 @@ public class Sprites implements Disposable, FrameSource {
         lastUse.put(lib, new long[]{frame});
     }
 
+    /**
+     * Atlas isolé chargé tout de suite (pages DXT5 si présentes, sinon PNG), hors des bibliothèques de sprites :
+     * l'appelant le libère (introduction).
+     */
+    public static TextureAtlas loadAtlas(FileHandle atlas) {
+        TextureAtlas.TextureAtlasData data = new TextureAtlas.TextureAtlasData(atlas, atlas.parent(), false);
+        com.badlogic.gdx.graphics.TextureData[] pages = new com.badlogic.gdx.graphics.TextureData[data.getPages().size];
+        Pending p = new Pending(data, pages);
+        try {
+            for (int i = 0; i < pages.length; i++) pages[i] = preparePage(data.getPages().get(i).textureFile);
+        } catch (RuntimeException e) {
+            p.dispose();
+            throw e;
+        }
+        return build(p);
+    }
+
     /** Fil de rendu : textures des pages préparées (envoyées à la carte graphique, données libérées) puis atlas. */
     private static TextureAtlas build(Pending p) {
         com.badlogic.gdx.utils.Array<TextureAtlas.TextureAtlasData.Page> pages = p.data.getPages();

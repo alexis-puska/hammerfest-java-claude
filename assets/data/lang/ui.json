@@ -206,5 +206,13 @@
   "verrouillé": {"en": "locked", "es": "bloqueado"},
   "verrouillée": {"en": "locked", "es": "bloqueada"},
   "Échap": {"en": "Esc", "es": "Esc"},
-  "— aucune manette affectée": {"en": "— no gamepad assigned", "es": "— ningún mando asignado"}
+  "— aucune manette affectée": {"en": "— no gamepad assigned", "es": "— ningún mando asignado"},
+  "Intro": {"en": "Intro", "es": "Intro"},
+  "Bouli marcha des jours et des jours...": {"en": "Bouli walked for days and days...", "es": "Bouli caminó días y días..."},
+  "Bravant tous les dangers,": {"en": "Braving every danger,", "es": "Desafiando todos los peligros,"},
+  "Parfois au péril de sa vie.": {"en": "Sometimes at the risk of his life.", "es": "A veces arriesgando su vida."},
+  "Tuberculoz, le sorcier, vivait par": {"en": "Tuberculoz, the sorcerer, lived", "es": "Tuberculoz, el hechicero, vivía"},
+  "delà le Grand Désert de l'est": {"en": "beyond the Great Eastern Desert", "es": "más allá del Gran Desierto del este"},
+  "Aux limites de Hammerfest, au plus": {"en": "At the edge of Hammerfest, deep", "es": "En los confines de Hammerfest, en lo más"},
+  "profond d'une caverne mystérieuse.": {"en": "inside a mysterious cave.", "es": "profundo de una cueva misteriosa."}
 }
