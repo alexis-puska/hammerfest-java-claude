@@ -18,6 +18,7 @@ dependencies {
 // save.json est écrit dans le dossier de travail (Gdx.files.local) ; depuis le jar, à côté du jar
 tasks.named('run') {
   workingDir = rootProject.file('assets')
+  dependsOn ':tools:compressSprites' // pages d'atlas DXT5 (.zktx) à jour
 }
 
 // Jar exécutable unique : ./gradlew lwjgl3:jar
@@ -27,8 +28,11 @@ tasks.named('jar') {
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE
   dependsOn configurations.runtimeClasspath
   from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+  // pages d'atlas livrées en DXT5 seulement (.zktx de tools:compressSprites) : les PNG des pages ne sont pas embarqués
+  dependsOn ':tools:compressSprites'
   from rootProject.file('assets')
-  exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'save.json'
+  exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'save.json', 'save.json.*', 'save-avant-quetes.json',
+      'hammerfest-erreur.log', 'sprites/*.png', 'sprites/*.tmp'
 }
 
 // Jeu à distribuer : ./gradlew lwjgl3:dist  ->  dist/Hammerfest.jar (double-clic : ouvre le jeu, Java 17+ requis)

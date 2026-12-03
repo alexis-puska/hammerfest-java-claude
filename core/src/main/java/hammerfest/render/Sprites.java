@@ -51,19 +51,40 @@ public class Sprites implements Disposable, FrameSource {
      */
     public boolean syncLoad;
 
-    /** Pages d'un atlas lues et décodées hors du fil de rendu, en attente de leurs textures. */
+    /**
+     * Pages d'un atlas lues et décodées hors du fil de rendu, en attente de leurs textures : page compressée DXT5
+     * (.zktx, voir {@link Dxt5}) si elle existe, sinon le PNG décodé.
+     */
     private static final class Pending {
         final TextureAtlas.TextureAtlasData data;
-        final com.badlogic.gdx.graphics.Pixmap[] pixmaps;
+        final com.badlogic.gdx.graphics.TextureData[] pages;
 
-        Pending(TextureAtlas.TextureAtlasData data, com.badlogic.gdx.graphics.Pixmap[] pixmaps) {
+        Pending(TextureAtlas.TextureAtlasData data, com.badlogic.gdx.graphics.TextureData[] pages) {
             this.data = data;
-            this.pixmaps = pixmaps;
+            this.pages = pages;
         }
 
         void dispose() {
-            for (com.badlogic.gdx.graphics.Pixmap p : pixmaps) if (p != null) p.dispose();
+            for (com.badlogic.gdx.graphics.TextureData t : pages) {
+                if (t != null && t.getType() == com.badlogic.gdx.graphics.TextureData.TextureDataType.Pixmap
+                        && t.isPrepared()) t.consumePixmap().dispose();
+            }
         }
+    }
+
+    /** Page compressée DXT5 livrée à côté du PNG d'une page d'atlas (anims3.png → anims3.zktx), sinon null. */
+    static FileHandle compressedPage(FileHandle png) {
+        FileHandle z = png.sibling(png.nameWithoutExtension() + ".zktx");
+        return z.exists() ? z : null;
+    }
+
+    /** Données d'une page, prêtes à créer la texture (lecture et décodage, sans OpenGL). */
+    private static com.badlogic.gdx.graphics.TextureData preparePage(FileHandle png) {
+        FileHandle z = compressedPage(png);
+        com.badlogic.gdx.graphics.TextureData t = z != null ? new Dxt5TextureData(z)
+                : new com.badlogic.gdx.graphics.glutils.PixmapTextureData(new com.badlogic.gdx.graphics.Pixmap(png), null, false, true);
+        if (!t.isPrepared()) t.prepare(); // PixmapTextureData : déjà prêt (prepare() lèverait une exception)
+        return t;
     }
 
     /** Bibliothèques toutes chargées tout de suite (frigo, quêtes). */
@@ -77,7 +98,7 @@ public class Sprites implements Disposable, FrameSource {
      */
     public Sprites(String[] eager, String[] lazy) {
         for (String name : eager) {
-            if (readLibrary(name) && atlasFile(name).exists()) atlases.put(name, new TextureAtlas(atlasFile(name)));
+            if (readLibrary(name) && atlasFile(name).exists()) atlases.put(name, build(decode(name)));
         }
         for (String name : lazy) {
             if (readLibrary(name) && atlasFile(name).exists()) lazyLibs.add(name);
@@ -125,14 +146,14 @@ public class Sprites implements Disposable, FrameSource {
         return false;
     }
 
-    /** Fil de chargement : lecture du .atlas et décodage des pages PNG (aucun appel OpenGL). */
+    /** Fil de chargement : lecture du .atlas et des pages (DXT5 dézippées ou PNG décodés), sans appel OpenGL. */
     private Pending decode(String lib) {
         TextureAtlas.TextureAtlasData data = new TextureAtlas.TextureAtlasData(atlasFile(lib), atlasFile(lib).parent(), false);
-        com.badlogic.gdx.graphics.Pixmap[] pixmaps = new com.badlogic.gdx.graphics.Pixmap[data.getPages().size];
-        Pending p = new Pending(data, pixmaps);
+        com.badlogic.gdx.graphics.TextureData[] pages = new com.badlogic.gdx.graphics.TextureData[data.getPages().size];
+        Pending p = new Pending(data, pages);
         try {
-            for (int i = 0; i < pixmaps.length && !disposed; i++) {
-                pixmaps[i] = new com.badlogic.gdx.graphics.Pixmap(data.getPages().get(i).textureFile);
+            for (int i = 0; i < pages.length && !disposed; i++) {
+                pages[i] = preparePage(data.getPages().get(i).textureFile);
             }
         } catch (RuntimeException e) {
             p.dispose();
@@ -157,15 +178,15 @@ public class Sprites implements Disposable, FrameSource {
             return;
         }
         if (p == null) return; // Sprites libéré
-        com.badlogic.gdx.utils.Array<TextureAtlas.TextureAtlasData.Page> pages = p.data.getPages();
-        for (int i = 0; i < pages.size; i++) {
-            // la texture libère sa Pixmap une fois envoyée à la carte graphique
-            pages.get(i).texture = new com.badlogic.gdx.graphics.Texture(
-                    new com.badlogic.gdx.graphics.glutils.PixmapTextureData(p.pixmaps[i], null, false, true));
-        }
-        TextureAtlas atlas = new TextureAtlas(p.data);
-        atlases.put(lib, atlas);
+        atlases.put(lib, build(p));
         lastUse.put(lib, new long[]{frame});
+    }
+
+    /** Fil de rendu : textures des pages préparées (envoyées à la carte graphique, données libérées) puis atlas. */
+    private static TextureAtlas build(Pending p) {
+        com.badlogic.gdx.utils.Array<TextureAtlas.TextureAtlasData.Page> pages = p.data.getPages();
+        for (int i = 0; i < pages.size; i++) pages.get(i).texture = new com.badlogic.gdx.graphics.Texture(p.pages[i]);
+        return new TextureAtlas(p.data);
     }
 
     /**

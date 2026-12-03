@@ -98,9 +98,17 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
      voir étape 8 ; `PackSprites.ONE_X` : fonds `hammer_bg`, obscurité et masques de transition gardés à 100 %) ;
      ending aussi (`./export-frozen.sh ending` exporte `ending-x2-ffdec`, clips bitmap agrandis par IA) ;
    - atlas à la demande (`Sprites(eager, lazy)`) : anims et gfx chargés au départ, variantes du joueur et ending au
-     premier `has()`/`draw()` (pages PNG décodées dans un fil à part, textures créées dans `Sprites.update()`,
+     premier `has()`/`draw()` (pages lues dans un fil à part, textures créées dans `Sprites.update()`,
      libérées après 600 images sans usage) ; `GameView` : variante précédente du joueur pendant le chargement,
      première image chargée sans attendre (`syncLoad`), têtes de SoccerFest préchargées (`prefetch`) ;
+   - pages d'atlas compressées en DXT5 (S3TC / BC3, toutes les cartes de PC, Mac et Linux) : `tools:compressSprites`
+     (après `packSprites`, et avant `lwjgl3:jar` / `lwjgl3:run`) écrit `assets/sprites/<page>.zktx` (KTX 1.1 zippé,
+     encodeur maison `hammerfest.render.Dxt5`, non versionnés, seules les pages modifiées recompressées, 179 pages en
+     ≈ 30 s). `Sprites` lit le .zktx s'il existe (`Dxt5TextureData` : dézippé hors du fil de rendu, envoyé tel quel
+     par `glCompressedTexImage2D`), sinon le PNG ; carte sans S3TC : décompressé par le processeur. Le jar n'embarque
+     que les .zktx (117 Mo contre 308 Mo de PNG). Mesures (Quadro P3200) : 4 fois moins de mémoire graphique (anims +
+     gfx ≈ 210 Mo au lieu de 836), chargement d'anims + gfx 0,9 s au lieu de 2,0 s ; écart visible seulement au
+     zoom (PSNR ≈ 47 dB sur une scène, bords un peu adoucis) ;
    - couches animées des images figées des ennemis, des objets et des décors de script (`SwfLayout.enemyLayers`, `Clip.layers` ; décors lus dans les niveaux via la propriété `hammerfest.levels`) : clips qui
      jouent seuls à côté de parties fixes (étoiles des ennemis assommés, ailes du tzongre, éclats de la brioche
      dorée…), retirés de l'image à l'assemblage (`PackSprites.cutLayers`) et redessinés à leur image courante ;
@@ -264,7 +272,9 @@ agrandie.
 - **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre) et 4
   (ordre d'élimination du niveau parfait) des tests manuels.
 - **En réserve : borne d'arcade RetroPie sur Raspberry Pi 3** (mis de côté le 01/12 : borne pas accessible,
-  RetroPie ancien). Constats :
+  RetroPie ancien ; le 03/12, priorité à l'optimisation Windows / Mac / Linux, pas de Pi 4 prévu). Pistes chiffrées :
+  Pi 4/5 avec atlas DXT5 → ETC2 (natif sur Pi 4/5), Pi 3 seulement ETC1 sans transparence (deux textures + shader)
+  ou RGBA4444 ×1. Constats :
   - garder LWJGL3 (natives Linux ARM 32 et 64 bits déjà dans le jar), X démarré par `xinit` depuis un script des
     Ports RetroPie, option `--fullscreen` du lanceur, paquet `lwjgl3:packageRaspberryPi` (tar.gz, Java ARM embarqué,
     scripts en LF, `install-retropie.sh` qui crée le lanceur des Ports et autorise `xinit` depuis la console) ;

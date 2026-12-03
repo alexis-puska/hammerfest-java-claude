@@ -6,6 +6,9 @@ out/
 *.iml
 assets/save.json
 assets/save.json.*
+# pages d'atlas DXT5 générées par tools:compressSprites
+assets/sprites/*.zktx
+assets/sprites/*.zktx.tmp
 dist/
 # Outils externes téléchargés localement (JPEXS FFDec…)
 .tools/

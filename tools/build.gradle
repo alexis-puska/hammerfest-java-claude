@@ -131,11 +131,27 @@ tasks.register('freezeNested') {
   }
 }
 
+// ./gradlew tools:compressSprites  ->  assets/sprites/<page>.zktx : pages d'atlas compressées en DXT5 (S3TC), lues par
+// le jeu à la place des PNG (4 fois moins de mémoire graphique). Fichiers générés (non versionnés) : seules les pages
+// modifiées sont recompressées. Lancé après packSprites et avant le jar (lwjgl3:jar, lwjgl3:run).
+tasks.register('compressSprites', JavaExec) {
+  group = 'hammerfest'
+  description = "Compresse les pages d'atlas de assets/sprites en DXT5 (.zktx)"
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'hammerfest.tools.CompressSprites'
+  maxHeapSize = '2g'
+  def sprites = new File(assetsDir, 'sprites')
+  inputs.files(fileTree(sprites) { include '*.png', '*.atlas' })
+  outputs.files(fileTree(sprites) { include '*.zktx' })
+  args sprites.absolutePath
+}
+
 // ./gradlew tools:packSprites  ->  assets/sprites/<lib>.atlas + pages PNG
 tasks.register('packSprites') {
   group = 'hammerfest'
   description = 'Assemble les PNG exportés par FFDec en atlas libGDX'
   dependsOn 'layoutSprites'
+  finalizedBy 'compressSprites'
   doLast {
     spriteLibs.each { lib ->
       def json = new File(assetsDir, "sprites/${lib}.json")
