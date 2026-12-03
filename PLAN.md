@@ -240,6 +240,13 @@ agrandie.
   et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
   maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
 - **Frigo, quêtes, statistiques** : `Profile.applyResult` en fin de partie (Apprentissage exclu).
+- **Mode aquatique** (variable dynamique `AQUA`, posée par **aucun** niveau d'origine : prévu par Motion Twin mais
+  jamais activé ; porté le 03/12 pour plus tard, inactif) : chute ralentie (×0,3), glisse, 3 sauts dans l'eau, bulles
+  derrière les entités qui bougent, oxygène du joueur (-0,1 par cycle, noyade à 0, remis à 100 seulement à la
+  résurrection, `Player.oxygen`) affiché par la jauge rouge du GameManager (clip `lifeBar` redessiné d'après ses
+  formes, `Game.progress`, `GameView.drawProgress`), ondulation de l'écran (`Game.aquaTimer`, `GameView.aquaWave`)
+  et voile bleu à 20 % sur le niveau (`GameView.drawWaterTint` : le `setColorHex(20, WATER_COLOR)` resté en
+  commentaire dans `GameMode.main`). Test : `AquaTest`.
 
 ## Multijoueur en ligne
 
@@ -269,7 +276,7 @@ agrandie.
   écran Commandes avec de vraies manettes Xbox et DualSense (gâchettes LT/RT, L2/R2 comprises), vibrations
   comprises ; variantes « sans arme » (cadenas sur l'écharpe) et têtes de SoccerFest (couronne du buteur, tête
   basse contre son camp), exportées et assemblées le 24/11.
-- **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre) et 4
+- **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre), 6 (bouclier de 2 minutes) et 4
   (ordre d'élimination du niveau parfait) des tests manuels.
 - **En réserve : borne d'arcade RetroPie sur Raspberry Pi 3** (mis de côté le 01/12 : borne pas accessible,
   RetroPie ancien ; le 03/12, priorité à l'optimisation Windows / Mac / Linux, pas de Pi 4 prévu). Pistes chiffrées :

@@ -37,6 +37,11 @@ public class Player extends Physics {
     public int dir = 1;
     public int score;
     public int lives = 1;
+    /**
+     * Mode aquatique (Player.oxygen) : -0,1 par cycle dans l'eau, mort à 0, remis à 100 seulement à la
+     * résurrection (pas au changement de niveau).
+     */
+    public double oxygen = 100;
     public int maxBombs;
     public double coolDown;
     public boolean fl_lockControls;
@@ -406,6 +411,7 @@ public class Player extends Physics {
         dy = 0;
         shield(Double.NaN);
         changeWeapon(WEAPON_B_CLASSIC);
+        oxygen = 100;
         fl_knock = false;
         specialMan.clearTemp();
         specialMan.clearPerm();
@@ -709,6 +715,12 @@ public class Player extends Physics {
                 killHit(Double.NaN);
                 specialMan.interrupt(100);
             }
+        }
+        // Oxygène (mode aquatique) : jauge du bas de l'écran, noyade à 0
+        if (!fl_kill && game.fl_aqua) {
+            oxygen -= game.tmod * 0.1;
+            game.progress(oxygen / 100);
+            if (oxygen <= 0) killHit(0);
         }
     }
 }

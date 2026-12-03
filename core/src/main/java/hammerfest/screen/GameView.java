@@ -475,6 +475,60 @@ public final class GameView implements Disposable {
         bf.setColor(Color.WHITE);
     }
 
+    /**
+     * GameMode.main, mode aquatique : le clip du jeu ondule (_y = -7 + 7 cos t, _yscale = 102 - 2 cos t, t = aquaTimer).
+     * En y Flash (vers le bas, origine en haut) : Y = _y + s × y ; en y libGDX : Y' = H (1 - s) - _y + s × y'.
+     */
+    static void aquaWave(com.badlogic.gdx.math.Matrix4 m, float t) {
+        float s = (float) (1.02 - 0.02 * Math.cos(t));
+        float y = (float) (-7 + 7 * Math.cos(t));
+        m.translate(0, LevelRenderer.DOC_HEIGHT * (1 - s) - y, 0).scale(1, s, 1);
+    }
+
+    /**
+     * Couche d'eau du mode aquatique : GameMode.main prévoyait (en commentaire) setColorHex(20, WATER_COLOR), filtre
+     * de couleur sur tout le jeu (composantes × 0,8 + 20 % de bleu 0x0000ff). Un voile bleu à 20 % d'opacité donne
+     * exactement le même résultat (fond × 0,8 + bleu × 0,2), par-dessus le niveau, les entités et l'obscurité.
+     */
+    private void drawWaterTint(com.badlogic.gdx.math.Matrix4 worldMatrix) {
+        batch.setProjectionMatrix(worldMatrix);
+        batch.begin();
+        batch.setColor(WATER_TINT);
+        batch.draw(white, 0, 0, LevelRenderer.DOC_WIDTH, LevelRenderer.DOC_HEIGHT);
+        batch.setColor(Color.WHITE);
+        batch.end();
+    }
+
+    /** GameMode.WATER_COLOR (0x0000ff) à 20 %. */
+    private static final Color WATER_TINT = new Color(0f, 0f, 1f, 0.2f);
+
+    /**
+     * GameManager.progress : clip lifeBar centré en (GAME_WIDTH / 2, GAME_HEIGHT - 40) du document. Formes du SWF
+     * (gfx, sprite 834) : fond rouge sombre 0x990000 de 46,6 × 6,8 px, barre « bar » rouge 0xff0000 partant du bord
+     * gauche (_xscale = ratio), contour noir de 1 px.
+     */
+    private void drawProgress(float ratio) {
+        float cx = LevelRenderer.GAME_WIDTH / 2f, cy = LevelRenderer.GAME_HEIGHT - 40;
+        float w = 46.6f, h = 6.8f, left = cx - w / 2, top = cy - 3.4f;
+        rect(left, top, w, h, PROGRESS_BG);
+        rect(left, top, w * Math.max(0, Math.min(1, ratio)), h, PROGRESS_BAR);
+        // contour : ligne de 1 px centrée sur le rectangle (-23,3 ; -3,35) - (23,3 ; 3,4)
+        float oy = cy - 3.35f, oh = 6.75f;
+        rect(left - 0.5f, oy - 0.5f, w + 1, 1, Color.BLACK);
+        rect(left - 0.5f, oy + oh - 0.5f, w + 1, 1, Color.BLACK);
+        rect(left - 0.5f, oy - 0.5f, 1, oh + 1, Color.BLACK);
+        rect(left + w - 0.5f, oy - 0.5f, 1, oh + 1, Color.BLACK);
+        batch.setColor(Color.WHITE);
+    }
+
+    private static final Color PROGRESS_BG = new Color(0x990000ff), PROGRESS_BAR = new Color(0xff0000ff);
+
+    /** Rectangle plein en coordonnées Flash du document (y vers le bas). */
+    private void rect(float x, float y, float w, float h, Color c) {
+        batch.setColor(c);
+        batch.draw(white, x, LevelRenderer.DOC_HEIGHT - y - h, w, h);
+    }
+
     /** Niveaux aquatiques : bulles derrière les joueurs et ennemis qui bougent (Physics.endUpdate, 10 % par cycle). */
     private void aquaBubbles(RenderFrame f) {
         if (!f.aqua || f.ids == null) return;
@@ -527,12 +581,16 @@ public final class GameView implements Disposable {
             shakeX = (float) ((Math.random() * 2 - 1) * amp);
             shakeY = (float) ((Math.random() * 2 - 1) * amp);
         }
+        // GameMode.main, mode aquatique : l'ondulation impose le _y du jeu (remplace le tremblement vertical)
+        boolean wave = f.aqua && !f.flipY;
+        if (wave) shakeY = 0;
         viewport.getCamera().position.add(-shakeX, shakeY, 0);
         viewport.getCamera().update();
         // zone de jeu, éventuellement en miroir (objets spéciaux 30 / 31) ; l'interface reste droite
         com.badlogic.gdx.math.Matrix4 worldMatrix = viewport.getCamera().combined.cpy();
         if (f.flipX) worldMatrix.translate(LevelRenderer.DOC_WIDTH, 0, 0).scale(-1, 1, 1);
         if (f.flipY) worldMatrix.translate(0, LevelRenderer.DOC_HEIGHT, 0).scale(1, -1, 1);
+        if (wave) aquaWave(worldMatrix, f.aquaWave);
         batch.setProjectionMatrix(worldMatrix);
         batch.begin();
         if (f.specialBgId != shownBgId) { // View.attachSpecialBg : le clip du fond repart de sa 1re image
@@ -576,13 +634,22 @@ public final class GameView implements Disposable {
             holes.add(new float[]{LevelRenderer.X_OFFSET + f.holes[i], f.holes[i + 1], f.holes[i + 2]});
         }
         darknessRenderer.render(batch, worldMatrix, viewport, f.darkness, holes);
+        if (f.aqua) drawWaterTint(worldMatrix);
 
-        batch.setProjectionMatrix(viewport.getCamera().combined);
+        // interface du jeu (dans le clip de GameMode : elle ondule avec le niveau)
+        com.badlogic.gdx.math.Matrix4 hudMatrix = viewport.getCamera().combined.cpy();
+        if (wave) aquaWave(hudMatrix, f.aquaWave);
+        batch.setProjectionMatrix(hudMatrix);
         batch.begin();
         drawMessage(f);
         drawKeyMessage();
         drawItemName(f);
         drawHud(f);
+        // jauge du GameManager (hors du clip du jeu : ni ondulation ni teinte)
+        if (!Float.isNaN(f.progress)) {
+            batch.setProjectionMatrix(viewport.getCamera().combined);
+            drawProgress(f.progress);
+        }
         batch.end();
         viewport.getCamera().position.add(shakeX, -shakeY, 0);
         viewport.getCamera().update();

@@ -33,6 +33,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - Touche **2** en partie : une vie de plus pour chaque joueur (`Game.debugAddLife`, `GameScreen`), pour les tests manuels.
 - Touche **3** en partie : une lettre CRISTAL manquante au hasard pour chaque joueur (`Game.debugAddLetter`, `GameScreen`), pour tester le mot complet et sa vie en plus.
 - Touche **5** en partie : la lettre CRISTAL suivante dans l'ordre pour chaque joueur (bonus PARFAIT au mot complet).
+- Touche **6** en partie : bouclier bleu de 2 minutes pour chaque joueur (`Game.debugShield`, `GameScreen`), insensible aux ennemis, pour tester les niveaux difficiles (framboises…).
 - Touche **4** en partie : affiche / masque sous chaque ennemi son rang dans l'ordre d'élimination du niveau parfait (`Game.perfectOrder`, `GameView.debugOrder` ; jaune si l'ordre tient encore, rouge sinon).
 
 ## Sources de référence

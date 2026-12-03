@@ -49,6 +49,10 @@ public class RenderFrame {
     /** Halos de lumière : x, y, rayon (coordonnées du jeu, sans le décalage de 10 px). */
     public float[] holes;
     public float shakeTimer, shakeTotal, shakePower;
+    /** Mode aquatique : phase de l'ondulation de l'écran (Game.aquaTimer). */
+    public float aquaWave;
+    /** Jauge du bas de l'écran (Game.progress) : 0 à 1, NaN = masquée. */
+    public float progress = Float.NaN;
     public int music;
     public boolean multi, soccer, timeAttack, bossRush, tutorial, gameOver, victory;
 
@@ -211,6 +215,8 @@ public class RenderFrame {
         f.shakeTimer = (float) g.shakeTimer;
         f.shakeTotal = (float) g.shakeTotal;
         f.shakePower = (float) g.shakePower;
+        f.aquaWave = (float) g.aquaTimer;
+        f.progress = (float) g.progress;
         f.music = g.currentTrack;
         f.multi = g.fl_multi;
         f.soccer = g.fl_soccer;
@@ -511,6 +517,9 @@ public class RenderFrame {
         }
         if (previous.scroll >= 0 && current.scroll > previous.scroll) { // défilement entre deux niveaux
             f.scroll = previous.scroll + (current.scroll - previous.scroll) * a;
+        }
+        if (previous.aquaWave > 0 && current.aquaWave > previous.aquaWave) { // ondulation du mode aquatique
+            f.aquaWave = previous.aquaWave + (current.aquaWave - previous.aquaWave) * a;
         }
         return f;
     }

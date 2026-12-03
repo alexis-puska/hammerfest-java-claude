@@ -38,6 +38,27 @@ class ScriptEngineTest {
         assertEquals(2, g.countList(Const.BAD), "répété une seconde fois");
     }
 
+    /**
+     * Niveau 184 des enfers : &lt;birth&gt; dans &lt;birth&gt;. La naissance du début de niveau ne fait que libérer le déclencheur
+     * imbriqué ; c'est la naissance suivante (mort, retour dans le niveau) qui ferme la sortie et affiche l'échec.
+     */
+    @Test
+    void nestedBirthWaitsForTheNextBirth() {
+        Game g = game("<birth repeat=\"-1\"><birth repeat=\"-1\">"
+                + "<e_add x1=\"5\" y1=\"10\" x2=\"7\" y2=\"10\" type=\"0\"/><e_msg id=\"119\"/></birth></birth>");
+        GameTest.run(g, 20, 0);
+        assertNull(g.messageKey, "pas d'échec à l'arrivée dans le niveau");
+        assertEquals(0, g.world.getCase(6, 10), "sortie encore ouverte");
+        g.script.onPlayerBirth(); // GameMode.onResurrect
+        GameTest.run(g, 2, 0);
+        assertEquals("static.119", g.messageKey, "échec après une mort");
+        assertNotEquals(0, g.world.getCase(6, 10), "sortie fermée");
+        g.messageKey = null;
+        g.script.onPlayerBirth();
+        GameTest.run(g, 2, 0);
+        assertEquals("static.119", g.messageKey, "le déclencheur imbriqué a été déplacé, pas copié : il se répète");
+    }
+
     @Test
     void positionTriggerShowsMessageAndEditsTiles() {
         Game g = game("<t_pos x=\"3\" y=\"14\" d=\"2\"><e_msg id=\"100\"/><e_rem x1=\"5\" y1=\"15\" x2=\"7\" y2=\"15\"/></t_pos>");

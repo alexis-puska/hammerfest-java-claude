@@ -165,6 +165,11 @@ public class GameScreen extends ScreenAdapter {
                     if (!finished) game.debugAddLetter(true);
                     return true;
                 }
+                // TEMPORAIRE (tests manuels) : 6 = bouclier de 2 minutes pour chaque joueur. À retirer.
+                if (keycode == Input.Keys.NUM_6 || keycode == Input.Keys.NUMPAD_6) {
+                    if (!finished) game.debugShield();
+                    return true;
+                }
                 // TEMPORAIRE (tests manuels) : 4 = affiche / masque l'ordre d'élimination du niveau parfait. À retirer.
                 if (keycode == Input.Keys.NUM_4 || keycode == Input.Keys.NUMPAD_4) {
                     showOrder = !showOrder;

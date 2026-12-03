@@ -136,6 +136,21 @@ public class Game {
     public final List<Runnable> endLevelStack = new ArrayList<>();
     /** Tremblement d'écran en cours (durée en cycles, puissance en pixels), lu par le rendu. */
     public double shakeTimer, shakeTotal, shakePower;
+    /**
+     * Mode aquatique (variable dynamique AQUA, posée par aucun niveau d'origine : mode prévu mais jamais activé) :
+     * phase de l'ondulation de l'écran (GameMode.aquaTimer, +0,03 par cycle, remise à 0 hors de l'eau).
+     */
+    public double aquaTimer;
+    /**
+     * Jauge du bas de l'écran (GameManager.progress, clip lifeBar) : 0 à 1, NaN = masquée. Seul usage porté :
+     * l'oxygène du mode aquatique (Player.oxygen).
+     */
+    public double progress = Double.NaN;
+
+    /** GameManager.progress : jauge affichée au ratio donné, masquée à 1 et au-delà (ou NaN). */
+    public void progress(double ratio) {
+        progress = Double.isNaN(ratio) || ratio >= 1 ? Double.NaN : ratio;
+    }
     public boolean fl_clear;
     public boolean fl_gameOver;
     /** Partie à plusieurs joueurs (MultiCoop). */
@@ -268,6 +283,7 @@ public class Game {
         levelCycle++;
         fl_ice = getDynamicVar("ICE") != null;
         fl_aqua = getDynamicVar("AQUA") != null;
+        aquaTimer = fl_aqua ? aquaTimer + 0.03 * tmod : 0; // GameMode.main : ondulation de l'écran
         if (script != null) script.update();
         updateItemTimers();
         updateItemName();
@@ -689,6 +705,15 @@ public class Game {
     }
 
     /**
+     * TEMPORAIRE (aide aux tests manuels, touche 6) : bouclier bleu de 2 minutes pour chaque joueur (Player.shield :
+     * insensible aux ennemis et à leurs tirs), renouvelé à chaque appui. À supprimer une fois le portage terminé.
+     */
+    public void debugShield() {
+        for (Player p : players) if (!p.fl_kill) p.shield(SECOND * 120);
+        sound("sound_item_special");
+    }
+
+    /**
      * TEMPORAIRE (aide aux tests manuels, touche 3) : chaque joueur reçoit une lettre CRISTAL qui lui manque, comme s'il
      * l'avait ramassée (Player.getExtend : le mot complet donne la vie en plus) ; au hasard (touche 3 : le bonus
      * PARFAIT n'est donné que pour les lettres ramassées dans l'ordre C-R-I-S-T-A-L) ou dans l'ordre (touche 5 : bonus
@@ -911,6 +936,7 @@ public class Game {
     private boolean levelPrepared;
 
     void onLevelReady() {
+        progress(Double.NaN); // GameMechanics.parseCurrentIA : la jauge est retirée à chaque niveau
         if (!levelPrepared) prepareLevel();
         levelPrepared = false;
         startLevel();

@@ -59,6 +59,14 @@ public class ScriptEngine {
     boolean fl_birth, fl_death, fl_safe, fl_onAttach = true;
     private final List<double[]> recentExp = new ArrayList<>();
     private final List<int[]> entries = new ArrayList<>();
+    /**
+     * Déclencheurs imbriqués libérés pendant le passage en cours (ScriptEngine.executeEvent, cas default :
+     * script.appendChild), ajoutés au script à la fin du passage. Lus dès ce passage, ils réagiraient aux signaux qui
+     * ont lancé leur parent : au niveau 184 des enfers, &lt;birth&gt;&lt;birth&gt;…&lt;/birth&gt;&lt;/birth&gt; (« si tu meurs ici, la sortie
+     * de gauche se ferme », message 119) se déclenchait dès l'arrivée, sur la naissance du début de niveau, au lieu
+     * de la naissance suivante (mort puis retour dans le niveau).
+     */
+    private final List<Element> nestedTriggers = new ArrayList<>();
     public final List<Decor> decors = new ArrayList<>();
     /** Fin du jeu : la prison des fruits est ouverte, l'ascenseur attend le joueur. */
     boolean fl_elevatorOpen;
@@ -194,6 +202,8 @@ public class ScriptEngine {
             }
             n = next;
         }
+        for (Element t : nestedTriggers) script.appendChild(t);
+        nestedTriggers.clear();
         fl_birth = false;
         fl_death = false;
         fl_onAttach = false;
@@ -443,7 +453,12 @@ public class ScriptEngine {
                 game.playMusic(getInt(ev, "id", 0));
                 break;
             default:
-                if (isTrigger(ev.getTagName())) script.appendChild(ev.cloneNode(true));
+                // Déclencheur imbriqué : déplacé (appendChild de Flash, pas une copie) en fin de script, et lu
+                // seulement au passage suivant (voir nestedTriggers)
+                if (isTrigger(ev.getTagName())) {
+                    remove(ev);
+                    nestedTriggers.add(ev);
+                }
                 break;
         }
     }
