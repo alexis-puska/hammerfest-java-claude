@@ -74,6 +74,32 @@ public abstract class MenuScreen extends ScreenAdapter {
         game.show(new MainMenuScreen(game));
     }
 
+    /** Fond uni de couleur {@code c} (bandeaux et cellules des tableaux). */
+    protected com.badlogic.gdx.scenes.scene2d.utils.Drawable tint(com.badlogic.gdx.graphics.Color c) {
+        return skin.newDrawable("white", c);
+    }
+
+    /** Texte qui revient à la ligne dans la largeur de sa cellule. */
+    protected Label wrapped(String text, String style) {
+        Label l = label(text, style);
+        l.setWrap(true);
+        return l;
+    }
+
+    /** Zone défilante verticale (molette sur la zone survolée). */
+    protected com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll(com.badlogic.gdx.scenes.scene2d.Actor content) {
+        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane sp = new com.badlogic.gdx.scenes.scene2d.ui.ScrollPane(content, skin);
+        sp.setFadeScrollBars(false);
+        sp.setScrollingDisabled(true, false);
+        sp.addListener(new InputListener() {
+            @Override
+            public void enter(InputEvent event, float x, float y, int pointer, com.badlogic.gdx.scenes.scene2d.Actor from) {
+                stage.setScrollFocus(sp);
+            }
+        });
+        return sp;
+    }
+
     protected Label label(String text, String style) {
         return new Label(text, skin, style);
     }

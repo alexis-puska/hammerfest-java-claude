@@ -11,6 +11,19 @@ import com.badlogic.gdx.scenes.scene2d.ui.Widget;
  */
 public class ItemIcon extends Widget {
 
+    /**
+     * Clips des objets (bibliothèque anims) pour les écrans de menu ; null si les sprites ne sont pas exportés.
+     * L'appelant le libère.
+     */
+    public static Sprites loadSprites() {
+        try {
+            Sprites s = new Sprites("anims");
+            return s.available() ? s : null;
+        } catch (RuntimeException e) {
+            return null; // écran sans icônes plutôt qu'un écran qui plante
+        }
+    }
+
     /** Agrandissement maximal : les petits objets ne sont pas étirés au-delà, pour rester nets. */
     private static final float MAX_SCALE = 2.5f;
 

@@ -166,6 +166,8 @@ public class Game {
     private final List<Entity> killList = new ArrayList<>();
     private final List<Object[]> unregList = new ArrayList<>();
     private final List<Player> players = new ArrayList<>();
+    /** Tous les joueurs de la partie, morts compris (score final : players() perd ceux qui n'ont plus de vie). */
+    private final List<Player> allPlayers = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
     private InputFrame[] inputs = new InputFrame[0];
     private int uniq;
@@ -257,6 +259,7 @@ public class Game {
             }
             upgradePlayer(p);
             players.add(p);
+            allPlayers.add(p);
         }
         onLevelReady();
     }
@@ -1643,6 +1646,11 @@ public class Game {
 
     public List<Player> players() {
         return Collections.unmodifiableList(players);
+    }
+
+    /** Joueurs du début de partie, y compris ceux sortis du jeu faute de vies. */
+    public List<Player> allPlayers() {
+        return Collections.unmodifiableList(allPlayers);
     }
 
     public void unregLater(int type, Entity e) {

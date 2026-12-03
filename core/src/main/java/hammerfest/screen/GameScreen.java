@@ -349,7 +349,7 @@ public class GameScreen extends ScreenAdapter {
         if (finished) return;
         finished = true;
         long score = 0;
-        for (Player p : game.players()) score += p.score;
+        for (Player p : game.allPlayers()) score += p.score; // joueurs morts compris (fin de partie faute de vies)
         GameResult result = new GameResult(mode.id, score, game.maxLevel, game.picks());
         result.victory = game.fl_victory;
         if (game.fl_timeAttack) result.timeMs = game.fl_gameOver ? game.totalTime : Game.TA_INFINITY;

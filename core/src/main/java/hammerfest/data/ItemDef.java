@@ -19,6 +19,11 @@ public class ItemDef {
     public ItemDef() {
     }
 
+    /** Fois où il faut trouver l'objet pour le débloquer (frigo, fiche) : {@code unlock}, 10 par défaut. */
+    public int unlockCount() {
+        return unlock == null ? 10 : unlock;
+    }
+
     public ItemDef(int id, int rarity, Integer value, Integer unlock) {
         this.id = id;
         this.nameKey = "item." + id;

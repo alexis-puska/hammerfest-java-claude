@@ -184,7 +184,14 @@ musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.
 l'écran, `SaveData.screenShake`), **Quitter**. Langue
 choisie aussi sur l'écran titre (`HammerfestGame.setLanguage` : données et quêtes rechargées). Menus du portage traduits
 (`ui.Tr.t("texte français")`, table `data/lang/ui.json` en/es ; `TrTest` vérifie qu'aucun texte ne manque).
-Récapitulatif en fin de partie (objets rangés au frigo, quêtes terminées). Polices : Franklin Gothic Heavy (jeu),
+Récapitulatif en fin de partie (score, quêtes terminées, objets rangés au frigo en liste défilante ; score des joueurs
+morts compris, `Game.allPlayers`). Frigo, Quêtes et Statistiques présentés comme les pages du site d'origine
+(captures fournies le 03/12) : **Frigo** = texte d'explication, objets découverts, familles complétées, puis chaque
+famille (bandeau « trouvés / total » ou « famille complète ! ») et ses objets découverts (icône, quantité réelle, en
+couleur une fois débloquée, `ItemDef.unlockCount` : 10 par défaut) ; **Quêtes** = tableaux « quêtes en cours » et
+« quêtes complétées » (nom, objets demandés en icônes avec quantité, effet) ; **Statistiques** = fiche du joueur
+(nom et statistiques) puis deux colonnes défilantes, quêtes (complétées, en cours) et objets du réfrigérateur
+(débloqués en icônes, « ? » sinon, dans l'ordre des familles). Polices : Franklin Gothic Heavy (jeu),
 Verdana du système (menus, parchemins), Satans (en-tête du tutoriel) ; celles de la partie (`GameView`) sont générées à
 3 fois leur taille (`Fonts.load(…, oversample)`, échelle par `Fonts.setScale`) pour rester nettes dans la fenêtre
 agrandie.

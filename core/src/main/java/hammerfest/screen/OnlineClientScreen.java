@@ -34,6 +34,9 @@ public class OnlineClientScreen extends ScreenAdapter {
     private final GameView view;
     private final hammerfest.input.Gamepads gamepads = new hammerfest.input.Gamepads();
     private RenderFrame previous, current;
+    /** Identifiant de Sandy dans la partie et son dernier score connu (gardé quand elle n'a plus de vie). */
+    private int myUid = -1;
+    private long lastScore;
     private float sinceCurrent, interval = 1f / 16;
     private float accumulator;
     private int pendingBits;
@@ -149,11 +152,24 @@ public class OnlineClientScreen extends ScreenAdapter {
         if (current.gameOver && !finished) finishGame();
     }
 
+    /**
+     * Score de Sandy suivi par son identifiant : un joueur sans vie disparaît des tableaux de l'instantané (indices
+     * décalés, score perdu en fin de partie).
+     */
+    private void trackScore(RenderFrame f) {
+        if (f.playerIds == null || f.scores == null) return;
+        if (myUid < 0 && f.playerIds.length > PID) myUid = f.playerIds[PID];
+        for (int i = 0; i < f.playerIds.length && i < f.scores.length; i++) {
+            if (f.playerIds[i] == myUid) lastScore = f.scores[i];
+        }
+    }
+
     private void receive(RenderFrame f) {
         int cycles = current == null ? 0 : Math.max(0, f.cycle - current.cycle);
         if (current != null && sinceCurrent > 0) interval = 0.8f * interval + 0.2f * Math.min(0.25f, sinceCurrent);
         previous = current;
         current = f;
+        trackScore(f);
         predict(f);
         rumble.update(f, gamepads, new int[]{PID}, 1); // toutes les manettes du poste jouent Sandy
         sinceCurrent = 0;
@@ -264,7 +280,7 @@ public class OnlineClientScreen extends ScreenAdapter {
      */
     private void finishGame() {
         finished = true;
-        long score = current.scores != null && current.scores.length > PID ? current.scores[PID] : 0;
+        long score = lastScore;
         Map<Integer, Integer> items = new HashMap<>();
         for (int k = 0; current.picks != null && k + 1 < current.picks.length; k += 2) {
             items.merge(current.picks[k], current.picks[k + 1], Integer::sum);
