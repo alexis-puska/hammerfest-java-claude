@@ -9,6 +9,7 @@ import hammerfest.data.QuestDef;
 import hammerfest.game.GameResult;
 import hammerfest.game.Profile;
 import hammerfest.quest.QuestBook;
+import hammerfest.render.ItemIcon;
 import hammerfest.save.SaveData;
 import hammerfest.save.SaveStore;
 import hammerfest.screen.TitleScreen;
@@ -107,6 +108,7 @@ public class HammerfestGame extends Game {
         if (getScreen() != null) getScreen().dispose();
         if (ui != null) ui.dispose();
         if (menuBackground != null) menuBackground.dispose();
+        ItemIcon.disposeImages();
         menuAudio.dispose();
         ports.close();
     }

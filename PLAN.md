@@ -191,7 +191,10 @@ famille (bandeau « trouvés / total » ou « famille complète ! ») et ses obj
 couleur une fois débloquée, `ItemDef.unlockCount` : 10 par défaut) ; **Quêtes** = tableaux « quêtes en cours » et
 « quêtes complétées » (nom, objets demandés en icônes avec quantité, effet) ; **Statistiques** = fiche du joueur
 (nom et statistiques) puis deux colonnes défilantes, quêtes (complétées, en cours) et objets du réfrigérateur
-(débloqués en icônes, « ? » sinon, dans l'ordre des familles). Polices : Franklin Gothic Heavy (jeu),
+(débloqués en icônes, « ? » sinon, dans l'ordre des familles). Icônes : clip de l'objet (`render.ItemIcon`), sauf
+quand le site d'origine montrait un autre dessin : Alphabet Cristallin (objet 0, boules C, I, L), SVG fourni dans
+`tools/items/0.svg`, converti par `./tools/items/item-icons.sh` (ImageMagick + librsvg) en `assets/images/items/0.png`
+à 6 fois sa taille, pris par `ItemIcon` à la place du clip. Polices : Franklin Gothic Heavy (jeu),
 Verdana du système (menus, parchemins), Satans (en-tête du tutoriel) ; celles de la partie (`GameView`) sont générées à
 3 fois leur taille (`Fonts.load(…, oversample)`, échelle par `Fonts.setScale`) pour rester nettes dans la fenêtre
 agrandie.
@@ -221,6 +224,9 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 
 - Clavier : Igor flèches + Espace/Ctrl (gauche ou droit)/Entrée (bombe), Sandy D/G/R/F + A ; P pause (aussi en ligne,
   pour les deux joueurs : `Net.PauseMsg`), C carte (aussi en ligne, pour les deux), M musique coupée (caractère tapé, suit AZERTY/QWERTY, sans message), D déguisement (solo), F tenue : FPS et « Performances » en haut à droite comme l'original (solo et en ligne ; à deux sur le poste, F est le bas de Sandy), Échap quitter. Les touches ne se règlent pas.
+  Lettres (A, D, G, R, F, P, C) : touche marquée de cette lettre selon la disposition du clavier, comme Flash (AZERTY :
+  bombe de Sandy sur A et non Q) ; libGDX donne la position QWERTY, `input.Keyboard` la corrige avec la disposition
+  lue par GLFW (`glfwGetKeyName`, `lwjgl3.Lwjgl3KeyboardLayout`), relue à l'ouverture de chaque partie.
 - Rendu séparé de la simulation : simulation à pas fixe (32 cycles/s), rendu à la fréquence de l'écran (synchronisation
   verticale, et plafond à la fréquence de l'écran lue au lancement : le pilote peut ignorer la synchronisation), positions interpolées entre les deux derniers cycles (`RenderFrame.interpolate`, `attach` ;
   en ligne, le personnage prédit est lissé de même).
@@ -247,7 +253,10 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   côté du portail pris, ou fondu si l'on arrive au départ du niveau, `Game.scrollKind` ; joueurs placés au portail
   d'arrivée à la fin, `onRestore` ; vortex ouvert par script : joueurs aspirés et rétrécis avant, `Game.nextLink`),
   champs/rayons, téléporteurs allumés près du joueur : `Player.showTeleporters`, `RenderFrame.teleportersOn`), scripts de niveau (`sim/ScriptEngine` : tous les déclencheurs, actions et codes 0-15),
-  décors animés, obscurité et halos (joueur, bougie, torches), inversion de l'écran, miroir, niveaux visités.
+  décors animés, obscurité et halos (joueur, bougie, torches), inversion de l'écran (objets 30 / 31, `GameView` : seule
+  la zone de jeu est retournée, barre du bas et bandeau restent droits et en bas, alors que l'original retournait tout
+  le clip du jeu ; textes accrochés aux entités, ordre du niveau parfait, points, PARFAIT, placés par `viewX`/`viewY`),
+  miroir, niveaux visités.
 - **Joueur** : déplacement, sauts, bombes et armes (classique, noire, bleue, verte, rouge, répulsive, tirs), coup de
   pied, bouclier, vies, lettres EXTEND, objets spéciaux (118 effets, `SpecialManager`) et à score, super-objets,
   déguisements (D), collier de Poils de Chourou, écharpe aux couleurs de l'arme (cadenas sans arme), Sandy.

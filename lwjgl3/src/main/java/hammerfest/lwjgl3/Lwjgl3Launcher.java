@@ -37,6 +37,8 @@ public class Lwjgl3Launcher {
             // icône de la fenêtre et de la barre des tâches : Igor (assets/icons)
             config.setWindowIcon(com.badlogic.gdx.Files.FileType.Internal,
                     "icons/igor-128.png", "icons/igor-64.png", "icons/igor-32.png", "icons/igor-16.png");
+            // touches désignées par leur lettre (A de Sandy…) : disposition du clavier lue par GLFW (AZERTY, QWERTZ…)
+            hammerfest.input.Keyboard.layout = new Lwjgl3KeyboardLayout();
             new Lwjgl3Application(new HammerfestGame(new UpnpPortService(), new Lwjgl3WindowControl()), config);
         } catch (Throwable e) {
             logCrash(dir, e);

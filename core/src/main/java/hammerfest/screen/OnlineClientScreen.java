@@ -64,6 +64,7 @@ public class OnlineClientScreen extends ScreenAdapter {
     @Override
     public void show() {
         app.menuAudio.stopMusic(); // la musique des menus se coupe pendant la partie
+        GameScreen.refreshKeys(); // lettres (P, C) selon la disposition du clavier
         Gdx.input.setInputProcessor(new InputAdapter() {
             // Musique coupée / rétablie : caractère tapé (m), qui suit la disposition du clavier (AZERTY, QWERTY…),
             // et non la position physique de la touche (Input.Keys.M = touche « , » sur un AZERTY)
@@ -78,11 +79,11 @@ public class OnlineClientScreen extends ScreenAdapter {
             @Override
             public boolean keyDown(int keycode) {
                 pendingBits |= GameScreen.bitFor(0, keycode);
-                if (keycode == Input.Keys.P) { // demande à l'hôte de mettre en pause ou de reprendre (pour les deux)
+                if (keycode == hammerfest.input.Keyboard.letter('p')) { // demande à l'hôte de mettre en pause ou de reprendre (pour les deux)
                     requestPause(false);
                     return true;
                 }
-                if (keycode == Input.Keys.C && view.hasMap()) { // carte du puits, pour les deux joueurs
+                if (keycode == hammerfest.input.Keyboard.letter('c') && view.hasMap()) { // carte du puits, pour les deux joueurs
                     requestPause(true);
                     return true;
                 }
@@ -143,7 +144,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         if (gamepads.consumeMap() && view.hasMap()) requestPause(true);
         sinceCurrent += delta;
         tickVisual(delta);
-        view.showFps = Gdx.input.isKeyPressed(Input.Keys.F); // GameMode.getControls, touche 70
+        view.showFps = Gdx.input.isKeyPressed(hammerfest.input.Keyboard.letter('f')); // GameMode.getControls, touche 70
         if (current == null) {
             view.render(new RenderFrame()); // écran noir en attendant le premier instantané
             return;

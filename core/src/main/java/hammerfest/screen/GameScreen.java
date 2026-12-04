@@ -9,6 +9,7 @@ import com.badlogic.gdx.ScreenAdapter;
 import hammerfest.HammerfestGame;
 import hammerfest.data.GameModes;
 import hammerfest.data.QuestDef;
+import hammerfest.input.Keyboard;
 import hammerfest.game.GameResult;
 import hammerfest.net.HostSession;
 import hammerfest.net.Net;
@@ -114,6 +115,7 @@ public class GameScreen extends ScreenAdapter {
     @Override
     public void show() {
         app.menuAudio.stopMusic(); // la musique des menus se coupe pendant la partie
+        refreshKeys(); // lettres (A de Sandy, P, C, D) selon la disposition du clavier
         Gdx.input.setInputProcessor(new InputAdapter() {
             // Musique coupée / rétablie : caractère tapé (m), qui suit la disposition du clavier (AZERTY, QWERTY…),
             // et non la position physique de la touche (Input.Keys.M = touche « , » sur un AZERTY)
@@ -132,16 +134,16 @@ public class GameScreen extends ScreenAdapter {
                     finish();
                     return true;
                 }
-                if (keycode == Input.Keys.P) { // pause et aide (GameMode.onPause), P ou C pour reprendre
+                if (keycode == Keyboard.letter('p')) { // pause et aide (GameMode.onPause), P ou C pour reprendre
                     togglePause();
                     return true;
                 }
-                if (keycode == Input.Keys.C && view.hasMap()) { // carte (GameMode.onMap)
+                if (keycode == Keyboard.letter('c') && view.hasMap()) { // carte (GameMode.onMap)
                     toggleMap();
                     return true;
                 }
                 // Déguisements (GameMode, touche D) : joueur 1, en partie à un joueur (D sert aussi à Sandy)
-                if (keycode == Input.Keys.D && game.players().size() == 1 && host == null && !finished) {
+                if (keycode == Keyboard.letter('d') && game.players().size() == 1 && host == null && !finished) {
                     game.disguise();
                     return true;
                 }
@@ -219,14 +221,25 @@ public class GameScreen extends ScreenAdapter {
     /** Touches enfoncées depuis le dernier cycle, par joueur (un appui bref entre deux cycles n'est pas perdu). */
     private final int[] pendingBits = new int[2];
 
-    /** Touches surveillées pour chaque joueur. */
-    static final int[] KEYS = {Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.UP, Input.Keys.DOWN,
-            Input.Keys.SPACE, Input.Keys.CONTROL_LEFT, Input.Keys.CONTROL_RIGHT, Input.Keys.ENTER,
-            Input.Keys.D, Input.Keys.G, Input.Keys.R, Input.Keys.F, Input.Keys.A};
+    /** Touches surveillées pour chaque joueur ; lettres selon la disposition du clavier ({@link #refreshKeys}). */
+    static int[] KEYS = keys();
+
+    private static int[] keys() {
+        return new int[]{Input.Keys.LEFT, Input.Keys.RIGHT, Input.Keys.UP, Input.Keys.DOWN,
+                Input.Keys.SPACE, Input.Keys.CONTROL_LEFT, Input.Keys.CONTROL_RIGHT, Input.Keys.ENTER,
+                Keyboard.letter('d'), Keyboard.letter('g'), Keyboard.letter('r'), Keyboard.letter('f'), Keyboard.letter('a')};
+    }
+
+    /** Relit la disposition du clavier (ouverture d'une partie) : touches des lettres de {@link #bitFor}. */
+    static void refreshKeys() {
+        Keyboard.refresh();
+        KEYS = keys();
+    }
 
     /**
      * Touches comme dans le jeu d'origine. Joueur 1 : flèches + Espace, Ctrl ou Entrée (MultiCoop : Entrée).
-     * Joueur 2 (Sandy, MultiCoop) : R haut, F bas, D gauche, G droite, A bombe.
+     * Joueur 2 (Sandy, MultiCoop) : R haut, F bas, D gauche, G droite, A bombe, lettres marquées sur les touches
+     * (AZERTY : A à la place du Q d'un QWERTY ; voir {@link Keyboard}).
      */
     static int bitFor(int pid, int keycode) {
         if (pid == 0) {
@@ -242,14 +255,12 @@ public class GameScreen extends ScreenAdapter {
                 default: return 0;
             }
         }
-        switch (keycode) {
-            case Input.Keys.D: return InputFrame.LEFT;
-            case Input.Keys.G: return InputFrame.RIGHT;
-            case Input.Keys.R: return InputFrame.UP;
-            case Input.Keys.F: return InputFrame.DOWN;
-            case Input.Keys.A: return InputFrame.BOMB;
-            default: return 0;
-        }
+        if (keycode == Keyboard.letter('d')) return InputFrame.LEFT;
+        if (keycode == Keyboard.letter('g')) return InputFrame.RIGHT;
+        if (keycode == Keyboard.letter('r')) return InputFrame.UP;
+        if (keycode == Keyboard.letter('f')) return InputFrame.DOWN;
+        if (keycode == Keyboard.letter('a')) return InputFrame.BOMB;
+        return 0;
     }
 
     private InputFrame[] readInput() {
@@ -319,7 +330,7 @@ public class GameScreen extends ScreenAdapter {
             if (game.fl_gameOver) finish();
         }
         // F tenue (GameMode.getControls, touche 70) : FPS en haut à droite ; F est le bas de Sandy à deux sur le poste
-        view.showFps = Gdx.input.isKeyPressed(Input.Keys.F) && (game.players().size() == 1 || host != null);
+        view.showFps = Gdx.input.isKeyPressed(Keyboard.letter('f')) && (game.players().size() == 1 || host != null);
         // rendu à la fréquence de l'écran : positions interpolées entre les deux derniers cycles (1/32 s)
         // TEMPORAIRE (touche 4) : ordre d'élimination du niveau parfait sous les ennemis
         view.debugOrder = showOrder ? new java.util.ArrayList<>(game.perfectOrder) : null;

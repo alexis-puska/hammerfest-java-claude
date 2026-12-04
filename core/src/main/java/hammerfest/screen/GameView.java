@@ -564,6 +564,22 @@ public final class GameView implements Disposable {
 
     // ------------------------------------------------------------------ dessin
 
+    /** Zone de jeu retournée (objets spéciaux 30 / 31) pour l'image en cours : voir {@link #viewX} et {@link #viewY}. */
+    private boolean viewFlipX, viewFlipY;
+
+    /**
+     * Abscisse du document où se voit un point de la zone de jeu (x du document), une fois la zone retournée : pour
+     * les textes et effets dessinés avec l'interface (restés droits) mais accrochés à une entité.
+     */
+    private float viewX(float docX) {
+        return viewFlipX ? LevelRenderer.DOC_WIDTH - docX : docX;
+    }
+
+    /** Ordonnée Flash (vers le bas) où se voit un point de la zone de jeu, une fois la zone retournée. */
+    private float viewY(float flashY) {
+        return viewFlipY ? LevelRenderer.GAME_HEIGHT - flashY : flashY;
+    }
+
     public void render(RenderFrame f) {
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -586,10 +602,15 @@ public final class GameView implements Disposable {
         if (wave) shakeY = 0;
         viewport.getCamera().position.add(-shakeX, shakeY, 0);
         viewport.getCamera().update();
-        // zone de jeu, éventuellement en miroir (objets spéciaux 30 / 31) ; l'interface reste droite
+        // zone de jeu, éventuellement en miroir (objets spéciaux 30 / 31) ; l'interface reste droite. À l'envers, seule
+        // la zone de jeu (GAME_HEIGHT, au-dessus de la barre du bas) est retournée sur place : y' = 2 DOC_HEIGHT -
+        // GAME_HEIGHT - y. L'original retournait tout le clip du jeu autour de GAME_HEIGHT + 20 (barre et bandeau
+        // passaient en haut) : choix du portage, l'interface reste en bas.
+        viewFlipX = f.flipX;
+        viewFlipY = f.flipY;
         com.badlogic.gdx.math.Matrix4 worldMatrix = viewport.getCamera().combined.cpy();
         if (f.flipX) worldMatrix.translate(LevelRenderer.DOC_WIDTH, 0, 0).scale(-1, 1, 1);
-        if (f.flipY) worldMatrix.translate(0, LevelRenderer.DOC_HEIGHT, 0).scale(1, -1, 1);
+        if (f.flipY) worldMatrix.translate(0, 2 * LevelRenderer.DOC_HEIGHT - LevelRenderer.GAME_HEIGHT, 0).scale(1, -1, 1);
         if (wave) aquaWave(worldMatrix, f.aquaWave);
         batch.setProjectionMatrix(worldMatrix);
         batch.begin();
@@ -625,6 +646,12 @@ public final class GameView implements Disposable {
             drawDecors(f, false);
             drawStormClouds(f, true); // DP_SPRITE_TOP_LAYER
             drawExitAndPointer(f);
+        }
+        // barre du bas : interface, jamais retournée (ondule seulement avec le niveau)
+        if (f.flipX || f.flipY) {
+            com.badlogic.gdx.math.Matrix4 barMatrix = viewport.getCamera().combined.cpy();
+            if (wave) aquaWave(barMatrix, f.aquaWave);
+            batch.setProjectionMatrix(barMatrix);
         }
         levelRenderer.renderBottomBar(batch);
         batch.end();
@@ -1092,8 +1119,8 @@ public final class GameView implements Disposable {
                     Gdx.files.internal("fonts/hammerfest.ttf"), 11, FONT_OVERSAMPLE, p.base, 1.5f, p.dark));
             hammerfest.render.Fonts.setScale(pf, 1, sy);
             // champ de -34,2 à 34,2 px, haut à -10,6 px du label (marge de 2 px), aplati vers le label
-            float top = p.y + labelY - 10.6f * sy;
-            float cx = LevelRenderer.X_OFFSET + p.x;
+            float top = viewY(p.y) + labelY - 10.6f * sy; // zone retournée : accroche suivie, texte droit
+            float cx = viewX(LevelRenderer.X_OFFSET + p.x);
             pf.draw(batch, p.text, cx - 60, LevelRenderer.DOC_HEIGHT - top, 120, com.badlogic.gdx.utils.Align.center, false);
         }
     }
@@ -1226,8 +1253,11 @@ public final class GameView implements Disposable {
             int id = debugOrder.get(k);
             for (int i = 0; i < f.ids.length; i++) {
                 if (f.ids[i] != id) continue;
-                float x = LevelRenderer.X_OFFSET + f.xs[i];
-                fieldText(smallFont, String.valueOf(k + 1), x - 20, x + 20, f.ys[i] + 1, 2, c, 1, true); // sous les pieds
+                // dessiné avec l'interface (texte droit) : position de l'ennemi retournée comme la zone de jeu
+                float x = viewX(LevelRenderer.X_OFFSET + f.xs[i]);
+                // sous les pieds ; à l'envers les pieds sont en haut : texte juste au-dessus
+                float top = viewFlipY ? viewY(f.ys[i]) - 3 - smallFont.getCapHeight() : f.ys[i] + 1;
+                fieldText(smallFont, String.valueOf(k + 1), x - 20, x + 20, top, 2, c, 1, true);
                 break;
             }
         }
@@ -1690,11 +1720,11 @@ public final class GameView implements Disposable {
                 it.remove();
                 continue;
             }
-            float cx = LevelRenderer.X_OFFSET + p.x;
-            sprites.draw(batch, "hammer_fx_perfect", -1, i + 1, cx, p.y, 1, 1, LevelRenderer.DOC_HEIGHT); // étoiles
+            float cx = viewX(LevelRenderer.X_OFFSET + p.x), py = viewY(p.y); // zone retournée : accroche suivie
+            sprites.draw(batch, "hammer_fx_perfect", -1, i + 1, cx, py, 1, 1, LevelRenderer.DOC_HEIGHT); // étoiles
             float x = cx + SLIDE_X[i];
-            fieldText(perfectBonusFont, p.bonus, x - 115, x + 115, p.y - 40.8f, 2, Color.WHITE, 1, false);
-            fieldText(perfectLabelFont, app.data.lang.plain("static.11"), x - 115, x + 115, p.y + 18.95f, 2, Color.WHITE, 1, false);
+            fieldText(perfectBonusFont, p.bonus, x - 115, x + 115, py - 40.8f, 2, Color.WHITE, 1, false);
+            fieldText(perfectLabelFont, app.data.lang.plain("static.11"), x - 115, x + 115, py + 18.95f, 2, Color.WHITE, 1, false);
         }
     }
 
