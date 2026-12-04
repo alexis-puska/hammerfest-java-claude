@@ -186,23 +186,36 @@ non commercial uniquement, attribution à Motion Twin, partage dans les mêmes c
 ## Retravailler les sprites (FFDec)
 
 Inutile pour compiler, jouer ou distribuer : les atlas finis sont déjà dans `assets/sprites`. Cette chaîne ne sert
-qu'à modifier la façon dont les graphismes d'origine sont convertis. Les dossiers qu'elle utilise ne sont pas
-versionnés (`.gitignore`) et se recréent ainsi :
+qu'à modifier la façon dont les graphismes d'origine sont convertis. Les outils sont versionnés dans `.tools/` ; les
+dossiers de travail ne le sont pas (`.gitignore`) et se recréent ainsi :
 
 | Dossier              | Contenu                                         | Recréé par                     |
 |----------------------|-------------------------------------------------|--------------------------------|
 | `.gradle/`, `build/` | caches et compilation                           | Gradle, automatiquement        |
-| `.tools/ffdec/`      | JPEXS FFDec (décompilateur SWF)                 | téléchargement manuel (étape 1) |
-| `build/swf-export/`  | export XML et PNG des SWF d'origine (~2 Go)     | étapes 2 à 6 ci-dessous        |
+| `build/swf-export/`  | export XML et PNG des SWF d'origine (~4 Go)     | `./rebuild-exports.sh` (étapes 2 à 7) |
+| `build/upscale/`     | images agrandies par waifu2x (cache)            | `./rebuild-exports.sh`         |
 
 Toutes les commandes se lancent depuis la racine du projet, dans **Git Bash** (les scripts `.sh` sont en bash).
-Prévoir environ 2 Go d'espace disque et une petite heure au total.
+Prévoir environ 4,5 Go d'espace disque et 3 à 4 heures au total.
+
+**Archiver le projet** : `build/`, `*/build/`, `.gradle/` et `dist/` peuvent être laissés de côté (plus de 4 Go). Pour
+tout recréer ensuite :
+
+```bash
+./rebuild-exports.sh    # build/swf-export et build/upscale (reprise après interruption : ./rebuild-exports.sh <étape>)
+```
+
+Le script enchaîne les étapes ci-dessous sauf les atlas (`--pack` en 2e argument pour les refaire aussi) et finit par
+un `git status` : les fichiers versionnés qu'il réécrit (polices, dalles, `images/hd`, intro) doivent sortir
+identiques.
 
 ### 1. Outils
 
-- **JPEXS FFDec** : télécharger le zip de la dernière version sur
-  <https://github.com/jindrapetrik/jpexs-decompiler/releases> (testé avec la 26.3.0) et le dézipper dans
-  `.tools/ffdec/`, de façon à avoir `.tools/ffdec/ffdec-cli.jar`.
+- **JPEXS FFDec 26.3.0** et **waifu2x-ncnn-vulkan 20220728** : versionnés dans `.tools/ffdec/` (`ffdec-cli.jar`) et
+  `.tools/waifu2x/` (`waifu2x-ncnn-vulkan.exe`), licences et sources dans [`.tools/README.md`](.tools/README.md).
+  Recours si le dossier est abîmé : `./install-tools.sh --force` les retélécharge (le zip de FFDec 26.3.0 publié
+  sur GitHub contient en fait la 26.2.1 : le script affiche la version installée ; `FFDEC_VERSION=26.6.0` pour une
+  autre version, non testée sur cette chaîne).
 - **ImageMagick 7** (commande `magick`), seulement pour redessiner les images de l'écran Commandes (étape 8).
 - **Node.js**, seulement pour les scripts d'audit (`tools/audit/`).
 

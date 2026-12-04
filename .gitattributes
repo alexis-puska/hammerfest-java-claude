@@ -1,0 +1,2 @@
+# Outils externes versionnés tels quels (scripts .sh/.bat de FFDec compris : pas de conversion des fins de ligne)
+.tools/** -text

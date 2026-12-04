@@ -10,5 +10,3 @@ assets/save.json.*
 assets/sprites/*.zktx
 assets/sprites/*.zktx.tmp
 dist/
-# Outils externes téléchargés localement (JPEXS FFDec…)
-.tools/
