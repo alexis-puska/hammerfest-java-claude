@@ -2,7 +2,6 @@ package hammerfest.screen;
 
 import hammerfest.ui.Tr;
 
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
@@ -42,26 +41,8 @@ public class TitleScreen extends MenuScreen {
         root.add(press).padBottom(16).row();
         root.add(label(Tr.t("Jeu original (c) Motion Twin 2006 - licence CC BY-NC-SA 4.0"), "dim")).expandY().bottom().padBottom(8);
 
+        // flèches gauche / droite (onDirection), Entrée / Espace (onConfirm) : navigation commune de MenuScreen
         stage.addListener(new InputListener() {
-            @Override
-            public boolean keyDown(InputEvent event, int keycode) {
-                switch (keycode) {
-                    case Input.Keys.LEFT:
-                        changeLanguage(-1);
-                        return true;
-                    case Input.Keys.RIGHT:
-                        changeLanguage(1);
-                        return true;
-                    case Input.Keys.ENTER:
-                    case Input.Keys.NUMPAD_ENTER:
-                    case Input.Keys.SPACE:
-                        next();
-                        return true;
-                    default:
-                        return false;
-                }
-            }
-
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 if (event.getTarget().isDescendantOf(langTable)) return false; // choix de la langue : on reste ici
@@ -104,16 +85,17 @@ public class TitleScreen extends MenuScreen {
         game.show(new TitleScreen(game)); // textes de l'écran dans la nouvelle langue
     }
 
-    /** Croix ou stick gauche / droite : langue ; les autres directions ne font rien ici. */
+    /** Flèches, croix ou stick gauche / droite : langue ; les autres directions ne font rien ici. */
     @Override
-    protected boolean onGamepadDirection(int dir) {
+    protected boolean onDirection(int dir) {
         if ((dir & InputFrame.LEFT) != 0) changeLanguage(-1);
         else if ((dir & InputFrame.RIGHT) != 0) changeLanguage(1);
         return true;
     }
 
+    /** Entrée, Espace ou A : menu principal. */
     @Override
-    protected void onGamepadConfirm() {
+    protected void onConfirm() {
         next();
     }
 

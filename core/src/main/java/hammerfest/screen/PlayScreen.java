@@ -57,19 +57,22 @@ public class PlayScreen extends MenuScreen {
         panel.add().expandY().row();
         Table buttons = new Table();
         buttons.add(button(Tr.t("Lancer (Entrée)"), this::launch)).width(200).padRight(16);
-        buttons.add(button(Tr.t("Retour"), this::back)).width(200);
+        backButton = button(Tr.t("Retour"), this::back);
+        buttons.add(backButton).width(200);
         panel.add(buttons).center();
+    }
 
-        stage.addListener(new com.badlogic.gdx.scenes.scene2d.InputListener() {
-            @Override
-            public boolean keyDown(com.badlogic.gdx.scenes.scene2d.InputEvent event, int keycode) {
-                if (keycode == com.badlogic.gdx.Input.Keys.ENTER || keycode == com.badlogic.gdx.Input.Keys.NUMPAD_ENTER) {
-                    launch();
-                    return true;
-                }
-                return false;
-            }
-        });
+    private TextButton backButton;
+
+    /**
+     * Entrée : lance la partie (« Lancer (Entrée) »), sauf sur le bouton Retour ; flèches et Espace choisissent le mode
+     * et cochent les options (navigation commune de MenuScreen).
+     */
+    @Override
+    protected boolean onEnter(Actor focused) {
+        if (focused == backButton) return false;
+        launch();
+        return true;
     }
 
     static boolean isUnlocked(HammerfestGame game, GameModes.Mode m) {

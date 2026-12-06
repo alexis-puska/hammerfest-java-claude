@@ -39,10 +39,14 @@ public class JoinScreen extends MenuScreen {
         panel.add(label(Tr.t("Ou adresse de l'hôte (IP ou nom)"), "heading")).padBottom(6).row();
         Table row = new Table();
         row.add(address).width(330).height(30).padRight(10);
-        row.add(button(Tr.t("Se connecter"), "small", () -> {
+        Runnable connectAddress = () -> {
             String a = address.getText().trim();
             if (!a.isEmpty()) connect(a, Tr.t("l'hôte"));
-        })).width(180);
+        };
+        address.setTextFieldListener((f, c) -> {
+            if (c == '\r' || c == '\n') connectAddress.run(); // Entrée dans le champ : se connecter
+        });
+        row.add(button(Tr.t("Se connecter"), "small", connectAddress)).width(180);
         panel.add(row).left().padBottom(14).row();
 
         status.setWrap(true);

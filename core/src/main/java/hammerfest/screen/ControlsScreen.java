@@ -343,9 +343,12 @@ public class ControlsScreen extends MenuScreen {
             }
         });
         stage.addActor(popupCatcher);
+        boolean keyboard = focused() != null; // ouvert au clavier ou à la manette : la liste prend la main
         popup = new Table();
         popup.setBackground(skin.getDrawable("panel"));
         popup.pad(4);
+        popupAnchor = anchor;
+        TextButton current = null;
         for (int i = 0; i < options.size(); i++) {
             final int choice = i;
             TextButton o = button(options.get(i), i == selected ? "focused" : "small", () -> {
@@ -354,6 +357,7 @@ public class ControlsScreen extends MenuScreen {
             });
             o.getLabel().setAlignment(Align.left);
             popup.add(o).width(width).height(28).row();
+            if (i == selected || current == null) current = o;
         }
         popup.pack();
         com.badlogic.gdx.math.Vector2 p = anchor.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0, 0));
@@ -361,18 +365,32 @@ public class ControlsScreen extends MenuScreen {
         if (y < 0) y = p.y + anchor.getHeight();
         popup.setPosition(p.x, y);
         stage.addActor(popup);
+        if (keyboard) focusOn(current); // choix actuel présélectionné
     }
 
+    /** Menu déroulant dont la liste est ouverte. */
+    private TextButton popupAnchor;
+
     private void closePopup() {
+        // fermée au clavier (choix, Échap) : on revient sur le menu déroulant
+        Actor f = focused();
+        if (popup != null && f != null && f.isDescendantOf(popup) && popupAnchor != null) focusOn(popupAnchor);
         if (popup != null) popup.remove();
         if (popupCatcher != null) popupCatcher.remove();
         popup = null;
         popupCatcher = null;
+        popupAnchor = null;
+    }
+
+    /** Liste ouverte d'un menu déroulant : la navigation au clavier et à la manette y reste. */
+    @Override
+    protected com.badlogic.gdx.scenes.scene2d.Group navigationRoot() {
+        return popup != null ? popup : super.navigationRoot();
     }
 
     @Override
-    protected void onFocus(Button b) {
-        if (popup == null && b.getUserObject() instanceof Runnable) ((Runnable) b.getUserObject()).run();
+    protected void onFocus(Actor a) {
+        if (popup == null && a.getUserObject() instanceof Runnable) ((Runnable) a.getUserObject()).run();
     }
 
     @Override

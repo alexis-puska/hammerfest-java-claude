@@ -177,6 +177,14 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
 
 ## Menus
 
+Tous les menus se pilotent à la souris, au clavier et à la manette (`MenuScreen`, navigation commune) : flèches /
+croix / stick = élément voisin (boutons, cases à cocher, curseurs, champs de texte ; bouclage haut / bas sans liste),
+gauche / droite = règle le curseur choisi, Espace / Entrée / A = valide, Échap / B = retour ; sans élément dans la
+direction, haut / bas et Page préc. / suiv. font défiler la liste (Frigo, Quêtes, Statistiques, récapitulatif) et
+gauche / droite passent à la liste voisine ; liste d'un menu déroulant ouverte (Commandes) : navigation dans la liste.
+Crochets des écrans : `onDirection` (titre : langue), `onConfirm` (titre : continuer), `onEnter` (Jouer : lancer),
+`navigationRoot` (Commandes : liste ouverte), `focusOn` (menu principal : Jouer choisi à l'ouverture).
+
 Écran titre → menu principal (souris, clavier, manette) : **Jouer** (mode, options débloquées par les quêtes, terrain
 de SoccerFest), **Partie multi**, **Frigo**, **Quêtes** (76, validées automatiquement d'après le frigo), **Intro**,
 **Statistiques**, **Profil** (nom de 3 à 16 caractères, obligatoire pour le multi), **Commandes**, **Options** (volumes

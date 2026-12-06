@@ -5,22 +5,37 @@ import hammerfest.ui.Tr;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Button;
+import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import hammerfest.HammerfestGame;
+import hammerfest.sim.InputFrame;
 import hammerfest.ui.Ui;
 
-/** Base des écrans de menu : Stage Scene2D, fond d'origine, Échap = retour. */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Base des écrans de menu : Stage Scene2D, fond d'origine, Échap = retour, et navigation au clavier comme à la
+ * manette dans tous les menus (voir « navigation au clavier et à la manette »).
+ */
 public abstract class MenuScreen extends ScreenAdapter {
 
     protected final HammerfestGame game;
@@ -43,11 +58,7 @@ public abstract class MenuScreen extends ScreenAdapter {
         stage.addListener(new InputListener() {
             @Override
             public boolean keyDown(InputEvent event, int keycode) {
-                if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
-                    back();
-                    return true;
-                }
-                return false;
+                return menuKey(keycode);
             }
 
             // Musique coupée / rétablie : caractère tapé (m), comme en jeu (suit la disposition du clavier),
@@ -58,6 +69,15 @@ public abstract class MenuScreen extends ScreenAdapter {
                 if (stage.getKeyboardFocus() instanceof TextField) return false;
                 toggleMusic();
                 return true;
+            }
+
+            // souris sur un élément pendant la navigation au clavier : il devient l'élément choisi (une seule
+            // surbrillance)
+            @Override
+            public void enter(InputEvent event, float x, float y, int pointer, Actor fromActor) {
+                if (pointer != -1 || focus == null) return;
+                Actor a = focusableAncestor(event.getTarget());
+                if (a != null && a != focus) setFocus(a);
             }
         });
     }
@@ -86,14 +106,14 @@ public abstract class MenuScreen extends ScreenAdapter {
         return l;
     }
 
-    /** Zone défilante verticale (molette sur la zone survolée). */
-    protected com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll(com.badlogic.gdx.scenes.scene2d.Actor content) {
-        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane sp = new com.badlogic.gdx.scenes.scene2d.ui.ScrollPane(content, skin);
+    /** Zone défilante verticale (molette sur la zone survolée ; flèches et Page préc. / suiv. au clavier). */
+    protected ScrollPane scroll(Actor content) {
+        ScrollPane sp = new ScrollPane(content, skin);
         sp.setFadeScrollBars(false);
         sp.setScrollingDisabled(true, false);
         sp.addListener(new InputListener() {
             @Override
-            public void enter(InputEvent event, float x, float y, int pointer, com.badlogic.gdx.scenes.scene2d.Actor from) {
+            public void enter(InputEvent event, float x, float y, int pointer, Actor from) {
                 stage.setScrollFocus(sp);
             }
         });
@@ -112,7 +132,7 @@ public abstract class MenuScreen extends ScreenAdapter {
         TextButton b = new TextButton(text, skin, style);
         b.addListener(new ChangeListener() {
             @Override
-            public void changed(ChangeEvent event, com.badlogic.gdx.scenes.scene2d.Actor actor) {
+            public void changed(ChangeEvent event, Actor actor) {
                 action.run();
             }
         });
@@ -146,35 +166,118 @@ public abstract class MenuScreen extends ScreenAdapter {
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         updateGamepad(delta);
+        restoreFocus();
         stage.act(delta);
         stage.draw();
     }
 
-    // ------------------------------------------------------------------ navigation à la manette
+    // ------------------------------------------------------------------ navigation au clavier et à la manette
+    //
+    // Clavier : flèches = élément voisin (bouton, case à cocher, curseur, champ de texte), gauche / droite = règle le
+    // curseur choisi, Espace / Entrée = valide l'élément choisi, Page préc. / suiv. = fait défiler la liste.
+    // Manette : croix ou stick, A = valider, Start, B / Back = retour. Sans élément dans la direction demandée,
+    // haut / bas font défiler la liste de l'écran (Frigo, Quêtes, Statistiques, récapitulatif) et gauche / droite
+    // passent à la liste voisine (Statistiques). Pendant la saisie d'un texte, gauche / droite, Espace et Entrée
+    // restent au champ ; haut / bas en sortent.
 
-    /** Manettes : croix/stick = choisir un bouton, A/Start = valider, B/Back = retour. */
+    /** Manettes : croix/stick = choisir un élément, A/Start = valider, B/Back = retour. */
     protected final hammerfest.input.Gamepads gamepads = new hammerfest.input.Gamepads();
-    private com.badlogic.gdx.scenes.scene2d.ui.Button focus;
+    /** Élément choisi au clavier ou à la manette (null : aucun, la première flèche choisit le premier). */
+    private Actor focus;
+    /** Couleurs et style d'origine de l'élément choisi, remis en le quittant. */
+    private final List<Actor> tinted = new ArrayList<>();
+    private final List<Color> tintedColors = new ArrayList<>();
+    private TextButton.TextButtonStyle focusStyle;
+    /** Centre (coordonnées de la scène) du dernier élément choisi : retrouvé après une reconstruction de l'écran. */
+    private Vector2 lastCenter;
     private int lastDir;
     private float repeat;
 
-    /** Bouton mis en surbrillance à la manette (écran Commandes : choix du personnage réglé). */
-    protected void onFocus(com.badlogic.gdx.scenes.scene2d.ui.Button b) {
+    private static final Color HIGHLIGHT = new Color(1f, 0.85f, 0.35f, 1f);
+    /** Défilement d'une liste par flèche, en pixels du menu. */
+    private static final float SCROLL_STEP = 48;
+
+    /** Élément choisi au clavier ou à la manette (écran Commandes : choix du personnage réglé). */
+    protected void onFocus(Actor a) {
     }
 
-    /** Direction de la croix ou du stick : true si l'écran la traite lui-même (écran titre : choix de la langue). */
-    protected boolean onGamepadDirection(int dir) {
+    /** Direction (flèche, croix ou stick) : true si l'écran la traite lui-même (écran titre : choix de la langue). */
+    protected boolean onDirection(int dir) {
         return false;
     }
 
-    /** Validation sans bouton en surbrillance (écran titre : continuer). */
-    protected void onGamepadConfirm() {
+    /** Validation (Entrée, Espace, A) sans élément choisi (écran titre : continuer). */
+    protected void onConfirm() {
     }
 
-    /** Start : valide le bouton en surbrillance (écran Jouer et titre : lancer / continuer). */
+    /** Entrée : true si l'écran la traite lui-même (écran Jouer : lancer la partie). */
+    protected boolean onEnter(Actor focused) {
+        return false;
+    }
+
+    /** Start : valide l'élément choisi (écran Jouer et titre : lancer / continuer). */
     protected void onGamepadStart() {
-        if (focus != null && focus.getStage() != null && !focus.isDisabled()) focus.toggle();
-        else onGamepadConfirm();
+        confirm();
+    }
+
+    /**
+     * Partie de l'écran où l'on navigue : tout l'écran par défaut, la liste ouverte d'un menu déroulant (écran
+     * Commandes).
+     */
+    protected Group navigationRoot() {
+        return stage.getRoot();
+    }
+
+    /** Élément choisi encore affiché, sinon null. */
+    protected Actor focused() {
+        return focus != null && focus.getStage() != null ? focus : null;
+    }
+
+    /** Choisit {@code a} (menu principal : Jouer à l'ouverture ; liste ouverte d'un menu déroulant). */
+    protected void focusOn(Actor a) {
+        if (a != null) setFocus(a);
+    }
+
+    private boolean menuKey(int keycode) {
+        boolean typing = stage.getKeyboardFocus() instanceof TextField;
+        switch (keycode) {
+            case Input.Keys.ESCAPE:
+            case Input.Keys.BACK:
+                back();
+                return true;
+            case Input.Keys.UP:
+                direction(InputFrame.UP);
+                return true;
+            case Input.Keys.DOWN:
+                direction(InputFrame.DOWN);
+                return true;
+            case Input.Keys.LEFT:
+                if (typing) return false; // curseur du texte
+                direction(InputFrame.LEFT);
+                return true;
+            case Input.Keys.RIGHT:
+                if (typing) return false;
+                direction(InputFrame.RIGHT);
+                return true;
+            case Input.Keys.PAGE_UP:
+                scrollPage(-1);
+                return true;
+            case Input.Keys.PAGE_DOWN:
+                scrollPage(1);
+                return true;
+            case Input.Keys.ENTER:
+            case Input.Keys.NUMPAD_ENTER:
+                if (typing) return false; // validation du champ (Profil, adresse de l'hôte)
+                if (onEnter(focused())) return true;
+                confirm();
+                return true;
+            case Input.Keys.SPACE:
+                if (typing) return false;
+                confirm();
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void updateGamepad(float delta) {
@@ -189,75 +292,261 @@ public abstract class MenuScreen extends ScreenAdapter {
             return;
         }
         if (gamepads.consumeConfirm()) {
-            if (focus != null && focus.getStage() != null && !focus.isDisabled()) focus.toggle();
-            else onGamepadConfirm();
+            confirm();
             return;
         }
         int dir = gamepads.menuBits();
         repeat -= delta;
         if (dir != 0 && (dir != lastDir || repeat <= 0)) {
-            if (!onGamepadDirection(dir)) moveFocus(dir);
+            direction(dir);
             repeat = dir != lastDir ? 0.35f : 0.12f; // première répétition plus lente
         }
         lastDir = dir;
     }
 
-    private void collect(com.badlogic.gdx.scenes.scene2d.Actor a, java.util.List<com.badlogic.gdx.scenes.scene2d.ui.Button> out) {
-        if (!a.isVisible()) return;
-        if (a instanceof com.badlogic.gdx.scenes.scene2d.ui.Button) {
-            com.badlogic.gdx.scenes.scene2d.ui.Button b = (com.badlogic.gdx.scenes.scene2d.ui.Button) a;
-            if (!b.isDisabled()) out.add(b);
+    /** Valide l'élément choisi : bouton ou case cochée, champ de texte prêt à la saisie ; sinon {@link #onConfirm}. */
+    private void confirm() {
+        Actor f = focused();
+        if (f instanceof Button) {
+            if (!((Button) f).isDisabled()) ((Button) f).toggle();
+        } else if (f instanceof TextField) {
+            stage.setKeyboardFocus(f);
+        } else if (f == null) {
+            onConfirm();
+        }
+    }
+
+    private void direction(int dir) {
+        if (onDirection(dir)) return;
+        // champ de texte cliqué à la souris : la navigation repart de lui
+        Actor kb = stage.getKeyboardFocus();
+        if (kb instanceof TextField && kb != focus && isFocusable(kb) && kb.isDescendantOf(navigationRoot())) setFocus(kb);
+        Actor f = focused();
+        boolean horizontal = (dir & (InputFrame.LEFT | InputFrame.RIGHT)) != 0;
+        if (f instanceof Slider && horizontal) {
+            Slider s = (Slider) f;
+            s.setValue(s.getValue() + ((dir & InputFrame.RIGHT) != 0 ? 1 : -1) * s.getStepSize());
             return;
         }
-        if (a instanceof com.badlogic.gdx.scenes.scene2d.Group) {
-            for (com.badlogic.gdx.scenes.scene2d.Actor c : ((com.badlogic.gdx.scenes.scene2d.Group) a).getChildren()) collect(c, out);
+        if (moveFocus(dir)) return;
+        if (!scrollPanes().isEmpty()) scrollList(dir);
+        else if (!horizontal) wrapFocus(dir);
+    }
+
+    /** Haut sur le premier élément d'une colonne : le dernier de la colonne, et inversement (menu principal). */
+    private void wrapFocus(int dir) {
+        Actor current = focused();
+        if (current == null) return;
+        List<Actor> items = new ArrayList<>();
+        collect(navigationRoot(), items);
+        Vector2 from = center(current);
+        Actor next = null;
+        float best = 0;
+        for (Actor a : items) {
+            Vector2 c = center(a);
+            if (a == current || Math.abs(c.x - from.x) > 40) continue; // même colonne
+            float d = (dir & InputFrame.UP) != 0 ? from.y - c.y : c.y - from.y; // à l'opposé, le plus loin
+            if (d > best) {
+                best = d;
+                next = a;
+            }
+        }
+        if (next != null) setFocus(next);
+    }
+
+    private static boolean isFocusable(Actor a) {
+        if (a instanceof Button) return !((Button) a).isDisabled();
+        if (a instanceof Slider) return !((Slider) a).isDisabled();
+        if (a instanceof TextField) return !((TextField) a).isDisabled();
+        return false;
+    }
+
+    private Actor focusableAncestor(Actor a) {
+        Group nav = navigationRoot();
+        for (Actor p = a; p != null; p = p.getParent()) {
+            if (isFocusable(p)) return p.isDescendantOf(nav) ? p : null;
+        }
+        return null;
+    }
+
+    private static void collect(Actor a, List<Actor> out) {
+        if (!a.isVisible()) return;
+        if (isFocusable(a)) {
+            out.add(a);
+            return;
+        }
+        if (a instanceof Button || a instanceof Slider || a instanceof TextField) return; // désactivé
+        if (a instanceof Group) {
+            for (Actor c : ((Group) a).getChildren()) collect(c, out);
         }
     }
 
-    private com.badlogic.gdx.math.Vector2 center(com.badlogic.gdx.scenes.scene2d.Actor a) {
-        return a.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(a.getWidth() / 2, a.getHeight() / 2));
+    private static Vector2 center(Actor a) {
+        return a.localToStageCoordinates(new Vector2(a.getWidth() / 2, a.getHeight() / 2));
     }
 
-    /** Bouton le plus proche dans la direction demandée (le premier en haut à gauche s'il n'y en a pas encore). */
-    private void moveFocus(int dir) {
-        java.util.List<com.badlogic.gdx.scenes.scene2d.ui.Button> buttons = new java.util.ArrayList<>();
-        collect(stage.getRoot(), buttons);
-        if (buttons.isEmpty()) return;
-        com.badlogic.gdx.scenes.scene2d.ui.Button next = null;
-        if (focus == null || focus.getStage() == null || !buttons.contains(focus)) {
+    /**
+     * Choisit l'élément le plus proche dans la direction demandée (le premier en haut à gauche s'il n'y en a pas
+     * encore) ; false s'il n'y en a aucun dans cette direction.
+     */
+    private boolean moveFocus(int dir) {
+        List<Actor> items = new ArrayList<>();
+        collect(navigationRoot(), items);
+        if (items.isEmpty()) return false;
+        Actor current = focused();
+        Actor next = null;
+        if (current == null || !items.contains(current)) {
             float best = -Float.MAX_VALUE;
-            for (com.badlogic.gdx.scenes.scene2d.ui.Button b : buttons) {
-                com.badlogic.gdx.math.Vector2 c = center(b);
+            for (Actor a : items) {
+                Vector2 c = center(a);
                 if (c.y - c.x * 0.01f > best) {
                     best = c.y - c.x * 0.01f;
-                    next = b;
+                    next = a;
                 }
             }
         } else {
-            com.badlogic.gdx.math.Vector2 from = center(focus);
+            Vector2 from = center(current);
             float bestScore = Float.MAX_VALUE;
-            for (com.badlogic.gdx.scenes.scene2d.ui.Button b : buttons) {
-                if (b == focus) continue;
-                com.badlogic.gdx.math.Vector2 c = center(b);
+            for (Actor a : items) {
+                if (a == current) continue;
+                Vector2 c = center(a);
                 float dx = c.x - from.x, dy = c.y - from.y;
                 float primary, secondary;
-                if ((dir & hammerfest.sim.InputFrame.UP) != 0) { primary = dy; secondary = dx; }
-                else if ((dir & hammerfest.sim.InputFrame.DOWN) != 0) { primary = -dy; secondary = dx; }
-                else if ((dir & hammerfest.sim.InputFrame.RIGHT) != 0) { primary = dx; secondary = dy; }
+                if ((dir & InputFrame.UP) != 0) { primary = dy; secondary = dx; }
+                else if ((dir & InputFrame.DOWN) != 0) { primary = -dy; secondary = dx; }
+                else if ((dir & InputFrame.RIGHT) != 0) { primary = dx; secondary = dy; }
                 else { primary = -dx; secondary = dy; }
                 if (primary <= 2) continue;
                 float score = primary + 2 * Math.abs(secondary);
                 if (score < bestScore) {
                     bestScore = score;
-                    next = b;
+                    next = a;
                 }
             }
         }
-        if (next == null) return;
-        if (focus != null) focus.setColor(com.badlogic.gdx.graphics.Color.WHITE);
-        focus = next;
-        focus.setColor(1f, 0.85f, 0.35f, 1f); // surbrillance
-        onFocus(focus);
+        if (next == null) return false;
+        setFocus(next);
+        return true;
+    }
+
+    private void setFocus(Actor a) {
+        clearHighlight();
+        focus = a;
+        lastCenter = center(a);
+        // surbrillance : style « focused » des boutons ordinaires (comme au menu principal), teinte dorée sinon (le
+        // texte et la case d'une case à cocher sont des enfants, que la couleur du bouton ne teinte pas)
+        if (a instanceof TextButton && ((TextButton) a).getStyle() == skin.get("default", TextButton.TextButtonStyle.class)) {
+            focusStyle = ((TextButton) a).getStyle();
+            ((TextButton) a).setStyle(skin.get("focused", TextButton.TextButtonStyle.class));
+        } else {
+            tintActor(a);
+            if (a instanceof TextButton) tintActor(((TextButton) a).getLabel());
+            if (a instanceof CheckBox) tintActor(((CheckBox) a).getImage());
+        }
+        // saisie au clavier dans le champ choisi, et seulement lui
+        if (a instanceof TextField) stage.setKeyboardFocus(a);
+        else if (stage.getKeyboardFocus() instanceof TextField) stage.setKeyboardFocus(null);
+        // élément d'une liste défilante : rendu visible
+        for (Actor p = a.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof ScrollPane) {
+                Vector2 pos = a.localToActorCoordinates(((ScrollPane) p).getActor(), new Vector2());
+                ((ScrollPane) p).scrollTo(pos.x, pos.y, a.getWidth(), a.getHeight());
+                break;
+            }
+        }
+        onFocus(a);
+    }
+
+    private void tintActor(Actor a) {
+        tinted.add(a);
+        tintedColors.add(a.getColor().cpy());
+        a.setColor(HIGHLIGHT);
+    }
+
+    private void clearHighlight() {
+        if (focus instanceof TextButton && focusStyle != null) ((TextButton) focus).setStyle(focusStyle);
+        focusStyle = null;
+        for (int i = 0; i < tinted.size(); i++) tinted.get(i).setColor(tintedColors.get(i));
+        tinted.clear();
+        tintedColors.clear();
+    }
+
+    /**
+     * Écran reconstruit (onglet, réglage choisi, liste mise à jour) : l'élément choisi a disparu, on choisit le plus
+     * proche de sa place pour continuer au clavier.
+     */
+    private void restoreFocus() {
+        if (focus == null || focus.getStage() != null || lastCenter == null) return;
+        List<Actor> items = new ArrayList<>();
+        collect(navigationRoot(), items);
+        focus = null;
+        focusStyle = null;
+        tinted.clear();
+        tintedColors.clear();
+        Actor best = null;
+        float bestDist = Float.MAX_VALUE;
+        for (Actor a : items) {
+            float d = center(a).dst2(lastCenter);
+            if (d < bestDist) {
+                bestDist = d;
+                best = a;
+            }
+        }
+        if (best != null) setFocus(best);
+    }
+
+    private List<ScrollPane> scrollPanes() {
+        List<ScrollPane> out = new ArrayList<>();
+        collectPanes(navigationRoot(), out);
+        return out;
+    }
+
+    private static void collectPanes(Actor a, List<ScrollPane> out) {
+        if (!a.isVisible()) return;
+        if (a instanceof ScrollPane) {
+            out.add((ScrollPane) a);
+            return;
+        }
+        if (a instanceof Group) for (Actor c : ((Group) a).getChildren()) collectPanes(c, out);
+    }
+
+    /** Liste qui défile au clavier : celle sous la souris ou choisie avant, sinon la première de l'écran. */
+    private ScrollPane activePane(List<ScrollPane> panes) {
+        Actor f = stage.getScrollFocus();
+        for (ScrollPane p : panes) if (p == f) return p;
+        return panes.isEmpty() ? null : panes.get(0);
+    }
+
+    /** Haut / bas : fait défiler la liste ; gauche / droite : passe à la liste voisine (Statistiques). */
+    private void scrollList(int dir) {
+        List<ScrollPane> panes = scrollPanes();
+        ScrollPane cur = activePane(panes);
+        if (cur == null) return;
+        if ((dir & (InputFrame.UP | InputFrame.DOWN)) != 0) {
+            cur.setScrollY(cur.getScrollY() + ((dir & InputFrame.DOWN) != 0 ? SCROLL_STEP : -SCROLL_STEP));
+            stage.setScrollFocus(cur);
+            return;
+        }
+        float from = center(cur).x;
+        ScrollPane next = null;
+        float best = Float.MAX_VALUE;
+        for (ScrollPane p : panes) {
+            float dx = center(p).x - from;
+            if ((dir & InputFrame.RIGHT) == 0) dx = -dx;
+            if (dx > 2 && dx < best) {
+                best = dx;
+                next = p;
+            }
+        }
+        if (next != null) stage.setScrollFocus(next);
+    }
+
+    /** Page préc. (-1) / suiv. (+1) : fait défiler la liste d'une hauteur visible. */
+    private void scrollPage(int step) {
+        ScrollPane cur = activePane(scrollPanes());
+        if (cur == null) return;
+        cur.setScrollY(cur.getScrollY() + step * cur.getScrollHeight() * 0.9f);
+        stage.setScrollFocus(cur);
     }
 
     @Override

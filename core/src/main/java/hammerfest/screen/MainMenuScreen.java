@@ -5,7 +5,6 @@ import hammerfest.ui.Tr;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import hammerfest.HammerfestGame;
-import hammerfest.ui.MenuNav;
 
 /** Menu principal : Jouer, Partie multi, Frigo, Statistiques, Quêtes, Intro, Profil, Commandes, Options, Quitter. */
 public class MainMenuScreen extends MenuScreen {
@@ -23,19 +22,20 @@ public class MainMenuScreen extends MenuScreen {
         menu.add(label("HAMMERFEST", "title")).padBottom(18).row();
         menu.defaults().width(300).height(42).padBottom(8);
 
-        MenuNav nav = new MenuNav(stage, skin);
-        menu.add(nav.add(button(Tr.t("Jouer"), () -> game.show(new PlayScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Partie multi"), this::openMulti))).row();
-        menu.add(nav.add(button(Tr.t("Frigo"), () -> game.show(new FridgeScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Quêtes"), () -> game.show(new QuestsScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Statistiques"), () -> game.show(new StatsScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Intro"), () -> game.show(new IntroScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Profil / Nom du joueur"), () -> game.show(new ProfileScreen(game, null, null))))).row();
-        menu.add(nav.add(button(Tr.t("Commandes"), () -> game.show(new ControlsScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Options (son, langue)"), () -> game.show(new OptionsScreen(game))))).row();
-        menu.add(nav.add(button(Tr.t("Quitter"), () -> Gdx.app.exit()))).padBottom(0).row();
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton play = button(Tr.t("Jouer"), () -> game.show(new PlayScreen(game)));
+        menu.add(play).row();
+        menu.add(button(Tr.t("Partie multi"), this::openMulti)).row();
+        menu.add(button(Tr.t("Frigo"), () -> game.show(new FridgeScreen(game)))).row();
+        menu.add(button(Tr.t("Quêtes"), () -> game.show(new QuestsScreen(game)))).row();
+        menu.add(button(Tr.t("Statistiques"), () -> game.show(new StatsScreen(game)))).row();
+        menu.add(button(Tr.t("Intro"), () -> game.show(new IntroScreen(game)))).row();
+        menu.add(button(Tr.t("Profil / Nom du joueur"), () -> game.show(new ProfileScreen(game, null, null)))).row();
+        menu.add(button(Tr.t("Commandes"), () -> game.show(new ControlsScreen(game)))).row();
+        menu.add(button(Tr.t("Options (son, langue)"), () -> game.show(new OptionsScreen(game)))).row();
+        menu.add(button(Tr.t("Quitter"), () -> Gdx.app.exit())).padBottom(0).row();
 
         root.add(menu).expand().top().padTop(10);
+        focusOn(play); // flèches, Entrée : navigation commune de MenuScreen, Jouer choisi à l'ouverture
     }
 
     /** Le multi exige un nom de joueur : redirection vers Profil si absent, puis retour vers le multi. */
