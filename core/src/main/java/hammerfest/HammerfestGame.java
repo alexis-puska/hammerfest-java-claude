@@ -52,6 +52,8 @@ public class HammerfestGame extends Game {
 
     @Override
     public void create() {
+        // version d'OpenGL (ou OpenGL ES avec --gles) et carte graphique, dans la console / hammerfest.log du paquet Pi
+        Gdx.app.log("OpenGL", Gdx.graphics.getGLVersion().getDebugVersionString().replace('\n', ' '));
         String dir = System.getProperty(SAVE_DIR_PROPERTY);
         store = new SaveStore(dir != null ? Gdx.files.absolute(dir + "/save.json") : Gdx.files.local("save.json"));
         save = store.load();

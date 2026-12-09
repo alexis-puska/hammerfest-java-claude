@@ -1,5 +1,8 @@
 # Compile, teste et empaquette le jeu à chaque push et à chaque PR sur main.
-#  - PR : Hammerfest.jar et Hammerfest-<version>-windows.zip en artefacts du run (rien n'est publié).
+#  - windows : tests, Hammerfest.jar et Hammerfest-<version>-windows.zip (jpackage ne produit un .exe que sous Windows).
+#  - raspberrypi : Hammerfest-<version>-raspberrypi-arm64.tar.gz et -arm32.tar.gz (pages d'atlas ETC2, Java ARM fourni),
+#    sous Linux pour garder les droits d'exécution dans les tar.gz.
+#  - PR : paquets en artefacts du run (rien n'est publié).
 #  - version : projectVersion de gradle.properties (affichée aussi sur l'écran titre du jeu).
 #  - push sur main : en plus, publication dans la pré-release glissante « latest » (liens du README).
 name: build
@@ -16,11 +19,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    # jpackage ne produit un .exe que sous Windows
+  windows:
     runs-on: windows-latest
-    permissions:
-      contents: write # seulement pour la release « latest »
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      sha: ${{ steps.meta.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,35 +46,89 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hammerfest-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.sha }}
+          name: hammerfest-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.sha }}-windows
           path: |
             dist/Hammerfest.jar
             dist/Hammerfest-${{ steps.meta.outputs.version }}-windows.zip
           if-no-files-found: error
 
+  raspberrypi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # pages ETC2 (environ 8 min de compression) gardées tant que les pages d'atlas et l'encodeur ne changent pas ;
+      # pas de restauration partielle : CompressSprites jugerait à jour (par la date) des pages restaurées périmées
+      - name: Cache des pages ETC2
+        uses: actions/cache@v4
+        with:
+          path: tools/build/etc2/sprites
+          key: etc2-${{ hashFiles('assets/sprites/*.png', 'assets/sprites/*.atlas', 'core/src/main/java/hammerfest/render/Etc2.java') }}
+
+      - name: Jar Raspberry Pi (pages ETC2)
+        run: ./gradlew lwjgl3:piJar --no-daemon
+
+      - name: Paquets arm64 et arm32 (Java ARM fourni)
+        run: ./package-raspberrypi.sh arm64 arm32
+
+      - name: Nom des artefacts
+        id: meta
+        run: |
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "version=$(grep '^projectVersion=' gradle.properties | cut -d= -f2 | tr -d '\r ')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hammerfest-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.sha }}-raspberrypi
+          path: dist/Hammerfest-*-raspberrypi-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [windows, raspberrypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # seulement pour la release « latest »
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publier la release « latest »
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
-          VERSION: ${{ steps.meta.outputs.version }}
+          VERSION: ${{ needs.windows.outputs.version }}
         run: |
           git tag -f latest
           git push -f origin latest
           ZIP="Hammerfest-${VERSION}-windows.zip"
+          PI64="Hammerfest-${VERSION}-raspberrypi-arm64.tar.gz"
+          PI32="Hammerfest-${VERSION}-raspberrypi-arm32.tar.gz"
           NOTES="Version ${VERSION}, reconstruite automatiquement depuis main, commit ${GITHUB_SHA::7} :
 
           ${COMMIT_MSG}
 
           - **${ZIP}** : Windows, sans Java à installer (dézipper puis lancer Hammerfest.exe).
+          - **${PI64}** / **${PI32}** : Raspberry Pi 4 et 5, système 64 ou 32 bits (\`getconf LONG_BIT\`), sans Java à installer : \`tar xzf <paquet> && ./Hammerfest/hammerfest.sh\` (version de test, voir Hammerfest/LISEZMOI.txt).
           - **Hammerfest.jar** : toutes plateformes, Java 17+ requis (double-clic ou \`java -jar Hammerfest.jar\`)."
           if ! gh release view latest >/dev/null 2>&1; then
             gh release create latest --prerelease --title "Version ${VERSION} (main)" --notes "$NOTES"
           else
             gh release edit latest --prerelease --title "Version ${VERSION} (main)" --notes "$NOTES"
           fi
-          # zips Windows des versions précédentes retirés de la release (leur nom change avec la version)
-          gh release view latest --json assets -q '.assets[].name' | grep -E '^Hammerfest.*-windows[.]zip$' |
-            grep -vxF "$ZIP" | while read -r old; do gh release delete-asset latest "$old" -y; done || true
-          gh release upload latest "dist/$ZIP" dist/Hammerfest.jar --clobber
+          # paquets des versions précédentes retirés de la release (leur nom change avec la version)
+          gh release view latest --json assets -q '.assets[].name' |
+            grep -E '^Hammerfest.*(-windows[.]zip|-raspberrypi-arm(64|32)[.]tar[.]gz)$' |
+            grep -vxF -e "$ZIP" -e "$PI64" -e "$PI32" | while read -r old; do gh release delete-asset latest "$old" -y; done || true
+          gh release upload latest "dist/$ZIP" "dist/$PI64" "dist/$PI32" dist/Hammerfest.jar --clobber

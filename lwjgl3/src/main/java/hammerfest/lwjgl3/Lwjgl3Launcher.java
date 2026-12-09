@@ -13,10 +13,16 @@ import java.time.LocalDateTime;
  * Lanceur desktop. Lancé depuis le jar (double-clic sur Hammerfest.jar), la sauvegarde {@code save.json} et
  * l'éventuel journal d'erreur sont écrits à côté du jar ; lancé par Gradle ({@code lwjgl3:run}), dans le
  * dossier de travail ({@code assets/}).
+ * <p>Options : {@code --gles} ouvre OpenGL ES au lieu d'OpenGL (Raspberry Pi : textures ETC2 gérées par la carte),
+ * {@code --fullscreen} lance en plein écran (borne d'arcade). Le script {@code hammerfest.sh} du paquet Raspberry Pi
+ * passe les deux.</p>
  */
 public class Lwjgl3Launcher {
 
     public static void main(String[] args) {
+        java.util.List<String> options = java.util.Arrays.asList(args);
+        boolean gles = options.contains("--gles");
+        boolean fullscreen = options.contains("--fullscreen");
         File dir = jarDirectory();
         if (dir != null) System.setProperty(HammerfestGame.SAVE_DIR_PROPERTY, dir.getAbsolutePath());
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> logCrash(dir, e));
@@ -24,8 +30,16 @@ public class Lwjgl3Launcher {
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
             config.setTitle("Hammerfest " + hammerfest.Version.NAME);
+            if (gles) {
+                // OpenGL ES de la bibliothèque du système (Mesa sur Raspberry Pi 4 et 5) : réglage « ANGLE » de libGDX ;
+                // le jar Pi (piJar) a Lwjgl3GLES20 de gdx-lwjgl3-angle mais pas son chargeur ANGLE, que libGDX ignore
+                // alors ; GLFW ouvre un contexte EGL OpenGL ES 2.0 (3.x en pratique, compatible), lu par lwjgl-opengles.
+                // Seulement dans le jar Pi : le jar ordinaire et le paquet Windows n'ont pas ces bibliothèques.
+                config.setOpenGLEmulation(Lwjgl3ApplicationConfiguration.GLEmulation.ANGLE_GLES20, 0, 0);
+            }
             float scale = windowScale();
             config.setWindowedMode(Math.round(GAME_WIDTH * scale), Math.round(GAME_HEIGHT * scale));
+            if (fullscreen) config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
             config.setResizable(true);
             // tampon de stencil (8 bits) : masques des clips de l'introduction (IntroScreen)
             config.setBackBufferConfig(8, 8, 8, 8, 16, 8, 0);

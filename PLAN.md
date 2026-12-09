@@ -105,11 +105,17 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - pages d'atlas compressées en DXT5 (S3TC / BC3, toutes les cartes de PC, Mac et Linux) : `tools:compressSprites`
      (après `packSprites`, et avant `lwjgl3:jar` / `lwjgl3:run`) écrit `assets/sprites/<page>.zktx` (KTX 1.1 zippé,
      encodeur maison `hammerfest.render.Dxt5`, non versionnés, seules les pages modifiées recompressées, 179 pages en
-     ≈ 30 s). `Sprites` lit le .zktx s'il existe (`Dxt5TextureData` : dézippé hors du fil de rendu, envoyé tel quel
+     ≈ 30 s). `Sprites` lit le .zktx s'il existe (`ZktxTextureData` : dézippé hors du fil de rendu, envoyé tel quel
      par `glCompressedTexImage2D`), sinon le PNG ; carte sans S3TC : décompressé par le processeur. Le jar n'embarque
      que les .zktx (117 Mo contre 308 Mo de PNG). Mesures (Quadro P3200) : 4 fois moins de mémoire graphique (anims +
      gfx ≈ 210 Mo au lieu de 836), chargement d'anims + gfx 0,9 s au lieu de 2,0 s ; écart visible seulement au
      zoom (PSNR ≈ 47 dB sur une scène, bords un peu adoucis) ;
+   - paquet Raspberry Pi 4 / 5 : les mêmes pages en ETC2 RGBA8 (format d'OpenGL ES 3, 16 octets par bloc comme DXT5,
+     que les Pi ne gèrent pas), encodeur maison `hammerfest.render.Etc2` (modes individuel et différentiel d'ETC1,
+     alpha EAC ; décodage identique à celui de la carte NVIDIA vérifié au bit près), `tools:compressSpritesEtc2` dans
+     `tools/build/etc2/sprites/` (181 pages en ≈ 2 min 10 sur 11 fils), embarquées par `lwjgl3:piJar` ; fichiers
+     .zktx communs (`Zktx`, format lu dans l'en-tête KTX). Écart moyen à l'image d'origine 1,0 à 2,0 contre 0,6 à 1,9
+     pour DXT5, différence invisible à l'œil ;
    - couches animées des images figées des ennemis, des objets et des décors de script (`SwfLayout.enemyLayers`, `Clip.layers` ; décors lus dans les niveaux via la propriété `hammerfest.levels`) : clips qui
      jouent seuls à côté de parties fixes (étoiles des ennemis assommés, ailes du tzongre, éclats de la brioche
      dorée…), retirés de l'image à l'assemblage (`PackSprites.cutLayers`) et redessinés à leur image courante ;
@@ -318,27 +324,30 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 
 ## Restes à faire
 
-- **À tester** : prédiction en ligne avec un joueur distant (autoriser l'accès réseau de Windows sur l'hôte) ;
-  écran Commandes avec de vraies manettes Xbox et DualSense (gâchettes LT/RT, L2/R2 comprises), vibrations
-  comprises ; variantes « sans arme » (cadenas sur l'écharpe) et têtes de SoccerFest (couronne du buteur, tête
-  basse contre son camp), exportées et assemblées le 24/11.
+FAi- **À tester** : écran Commandes et navigation dans les menus avec de vraies manettes Xbox et DualSense
+  (gâchettes LT/RT, L2/R2 comprises), vibrations comprises. Validés le 09/12 : jeu en ligne avec des joueurs
+  distants, variantes « sans arme » et têtes de SoccerFest, navigation des menus au clavier.
 - **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre), 6 (bouclier de 2 minutes) et 4
   (ordre d'élimination du niveau parfait) des tests manuels.
-- **En réserve : borne d'arcade RetroPie sur Raspberry Pi 3** (mis de côté le 01/12 : borne pas accessible,
-  RetroPie ancien ; le 03/12, priorité à l'optimisation Windows / Mac / Linux, pas de Pi 4 prévu). Pistes chiffrées :
-  Pi 4/5 avec atlas DXT5 → ETC2 (natif sur Pi 4/5), Pi 3 seulement ETC1 sans transparence (deux textures + shader)
-  ou RGBA4444 ×1. Constats :
-  - garder LWJGL3 (natives Linux ARM 32 et 64 bits déjà dans le jar), X démarré par `xinit` depuis un script des
-    Ports RetroPie, option `--fullscreen` du lanceur, paquet `lwjgl3:packageRaspberryPi` (tar.gz, Java ARM embarqué,
-    scripts en LF, `install-retropie.sh` qui crée le lanceur des Ports et autorise `xinit` depuis la console) ;
-  - **mémoire graphique, bloquant sur Pi 3** : 1 Go de RAM partagée, textures prises dans la réserve CMA du
-    VideoCore IV (256 Mo par défaut, 384-512 Mo au plus) ; le jeu charge au départ anims (27 pages, 424 Mo en
-    RGBA) et gfx (25 pages, 388 Mo), soit ≈ 840 Mo, à cause des atlas ×2 (ending : 276 Mo à la fin du jeu) ;
-  - solution retenue : paquet Pi avec atlas à 100 % (≈ 4 fois moins, environ 200-250 Mo, à mesurer) sans fonds ni
-    dalles HD, réserve graphique d'au moins 384 Mo ; en secours textures RGBA4444 ou pages chargées à la demande ;
-  - à demander avant de s'y mettre : système de la borne (image RetroPie 32 bits ou Raspberry Pi OS 64 bits),
-    résolution de l'écran, sorties de `vcgencmd get_mem gpu` et `dmesg | grep -i cma` ; fluidité à vérifier sur
-    la borne (journal `hammerfest-erreur.log`).
+- **Raspberry Pi 4 / 5, paquet de test (09/12)** : `Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits)
+  et `-arm32.tar.gz` (32 bits, image RetroPie classique), publiés par la CI (job `raspberrypi` sous Linux :
+  `lwjgl3:piJar` puis `package-raspberrypi.sh`, pages ETC2 en cache). Contenu : jar à pages ETC2, Java 17 Temurin
+  ARM, `hammerfest.sh` (fichiers de `lwjgl3/raspberrypi/`) qui vérifie que le Java correspond au système
+  (`getconf LONG_BIT`), démarre X par `xinit` depuis la console de RetroPie (sinon indique
+  `sudo apt install xserver-xorg xinit`), lance `--gles --fullscreen` (`--fenetre` pour le bureau) et écrit
+  `hammerfest.log`. OpenGL ES : réglage `GLEmulation.ANGLE_GLES20` de libGDX, contexte EGL de Mesa ; jar Pi
+  seulement (configuration `piOnly` de `lwjgl3/build.gradle`) : `lwjgl-opengles` + natives ARM, `lwjgl-egl` (sans
+  lui GLES passe par la classe GL d'OpenGL bureau et plante), `Lwjgl3GLES20` de `gdx-lwjgl3-angle` sans son
+  chargeur ANGLE ni ses bibliothèques. Vérifié sous Docker (ARM 64 et 32 émulés, Debian bookworm, Xvfb + Mesa
+  llvmpipe OpenGL ES 3.2) : paquets construits sous Linux, Java ARM, mauvais paquet détecté, partie lancée en
+  fenêtre et plein écran, ETC2 gardé compressé. Ligne `[Textures] pages d'atlas ETC2` du journal : compressées par la carte
+  ou décompressées par le processeur. **À tester par des testeurs RetroPie** : démarrage d'X, OpenGL ES 3 et ETC2
+  sur la carte, fluidité, mémoire (Pi 4 1 Go juste, 2 Go conseillé : pages ETC2 anims + gfx ≈ 210 Mo, ending
+  ≈ 70 Mo, plus Java). Ensuite : `install-retropie.sh` (lanceur dans les Ports, manette), puis fonds et dalles HD
+  non compressés à réduire si la mémoire manque.
+- **Pi 2 / 3 non gérés** : VideoCore IV sans ETC2 (ETC1 sans transparence : deux textures + shader, ou RGBA4444
+  ×1), textures dans la réserve CMA (256 Mo par défaut, 384-512 Mo au plus) alors que le jeu en demande ≈ 840 Mo
+  en RGBA.
 
 ## Vérification
 

@@ -1,6 +1,8 @@
 package hammerfest.tools;
 
 import hammerfest.render.Dxt5;
+import hammerfest.render.Etc2;
+import hammerfest.render.Zktx;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -20,10 +22,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * Pages d'atlas compressées en DXT5 : assets/sprites/&lt;page&gt;.png → &lt;page&gt;.zktx (voir {@link Dxt5}), lues par
+ * Pages d'atlas compressées : assets/sprites/&lt;page&gt;.png → &lt;page&gt;.zktx (voir {@link Zktx}), lues par
  * {@code Sprites} à la place du PNG (4 fois moins de mémoire graphique, pas de décodage PNG au chargement).
- * Seules les pages plus récentes que leur .zktx sont recompressées ; les .zktx sans PNG sont supprimés.
- * <p>Usage : {@code CompressSprites assets/sprites}</p>
+ * DXT5 ({@link Dxt5}) à côté des PNG pour le jeu sur ordinateur ; ETC2 ({@link Etc2}) dans un autre dossier pour le
+ * paquet Raspberry Pi. Seules les pages plus récentes que leur .zktx sont recompressées ; les .zktx sans PNG sont
+ * supprimés.
+ * <p>Usage : {@code CompressSprites assets/sprites} (DXT5) ou {@code CompressSprites --etc2 assets/sprites <sortie>}</p>
  */
 public final class CompressSprites {
 
@@ -31,13 +35,17 @@ public final class CompressSprites {
     }
 
     public static void main(String[] args) throws Exception {
-        File dir = new File(args[0]);
+        boolean etc2 = args.length > 0 && args[0].equals("--etc2");
+        File dir = new File(args[etc2 ? 1 : 0]);
+        File outDir = etc2 ? new File(args[2]) : dir;
+        String label = etc2 ? "ETC2" : "DXT5";
+        if (!outDir.isDirectory() && !outDir.mkdirs()) throw new IOException("dossier impossible à créer : " + outDir);
         Set<File> pages = new LinkedHashSet<>();
         File[] atlases = dir.listFiles((d, n) -> n.endsWith(".atlas"));
         if (atlases == null) throw new IOException("dossier absent : " + dir);
         for (File atlas : atlases) pages.addAll(pagesOf(atlas));
         // .zktx orphelins (atlas régénéré avec moins de pages, bibliothèque retirée)
-        File[] old = dir.listFiles((d, n) -> n.endsWith(".zktx"));
+        File[] old = outDir.listFiles((d, n) -> n.endsWith(".zktx"));
         if (old != null) {
             for (File z : old) {
                 File png = new File(dir, z.getName().replaceFirst("\\.zktx$", ".png"));
@@ -46,17 +54,17 @@ public final class CompressSprites {
         }
         List<File> todo = new ArrayList<>();
         for (File png : pages) {
-            File z = zktx(png);
+            File z = zktx(png, outDir);
             if (!z.exists() || z.lastModified() < png.lastModified()) todo.add(png);
         }
-        System.out.println("DXT5 : " + todo.size() + " page(s) à compresser sur " + pages.size());
+        System.out.println(label + " : " + todo.size() + " page(s) à compresser sur " + pages.size());
         if (todo.isEmpty()) return;
         long t0 = System.currentTimeMillis();
         ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1));
         List<Future<?>> jobs = new ArrayList<>();
         for (File png : todo) {
             jobs.add(ex.submit(() -> {
-                compress(png, zktx(png));
+                compress(png, zktx(png, outDir), etc2);
                 return null;
             }));
         }
@@ -65,11 +73,12 @@ public final class CompressSprites {
         } finally {
             ex.shutdown();
         }
-        System.out.printf("DXT5 : %d page(s) compressée(s) en %.1f s%n", todo.size(), (System.currentTimeMillis() - t0) / 1000.0);
+        System.out.printf("%s : %d page(s) compressée(s) en %.1f s%n", label, todo.size(),
+                (System.currentTimeMillis() - t0) / 1000.0);
     }
 
-    static File zktx(File png) {
-        return new File(png.getParentFile(), png.getName().replaceFirst("\\.png$", ".zktx"));
+    static File zktx(File png, File outDir) {
+        return new File(outDir, png.getName().replaceFirst("\\.png$", ".zktx"));
     }
 
     /** Pages PNG d'un .atlas libGDX : les lignes qui finissent par .png. */
@@ -83,15 +92,15 @@ public final class CompressSprites {
     }
 
     /** Compresse une page ; écrit d'abord dans un fichier temporaire (pas de .zktx tronqué si l'outil s'arrête). */
-    static void compress(File png, File out) throws IOException {
+    static void compress(File png, File out, boolean etc2) throws IOException {
         BufferedImage img = ImageIO.read(png);
         if (img == null) throw new IOException("PNG illisible : " + png);
         int w = img.getWidth(), h = img.getHeight();
         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
-        byte[] blocks = Dxt5.encode(argb, w, h);
+        byte[] blocks = etc2 ? Etc2.encode(argb, w, h) : Dxt5.encode(argb, w, h);
         File tmp = new File(out.getPath() + ".tmp");
         try (OutputStream os = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16)) {
-            Dxt5.writeZktx(os, blocks, w, h);
+            Zktx.write(os, etc2 ? Etc2.GL_COMPRESSED_RGBA8_ETC2_EAC : Dxt5.GL_COMPRESSED_RGBA_S3TC_DXT5, blocks, w, h);
         }
         Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         System.out.println("  " + out.getName());

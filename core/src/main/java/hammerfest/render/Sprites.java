@@ -52,8 +52,8 @@ public class Sprites implements Disposable, FrameSource {
     public boolean syncLoad;
 
     /**
-     * Pages d'un atlas lues et décodées hors du fil de rendu, en attente de leurs textures : page compressée DXT5
-     * (.zktx, voir {@link Dxt5}) si elle existe, sinon le PNG décodé.
+     * Pages d'un atlas lues et décodées hors du fil de rendu, en attente de leurs textures : page compressée DXT5 ou ETC2
+     * (.zktx, voir {@link Zktx}) si elle existe, sinon le PNG décodé.
      */
     private static final class Pending {
         final TextureAtlas.TextureAtlasData data;
@@ -72,7 +72,10 @@ public class Sprites implements Disposable, FrameSource {
         }
     }
 
-    /** Page compressée DXT5 livrée à côté du PNG d'une page d'atlas (anims3.png → anims3.zktx), sinon null. */
+    /**
+     * Page compressée (DXT5, ou ETC2 dans le paquet Raspberry Pi) livrée à côté du PNG d'une page d'atlas
+     * (anims3.png → anims3.zktx), sinon null.
+     */
     static FileHandle compressedPage(FileHandle png) {
         FileHandle z = png.sibling(png.nameWithoutExtension() + ".zktx");
         return z.exists() ? z : null;
@@ -81,7 +84,7 @@ public class Sprites implements Disposable, FrameSource {
     /** Données d'une page, prêtes à créer la texture (lecture et décodage, sans OpenGL). */
     private static com.badlogic.gdx.graphics.TextureData preparePage(FileHandle png) {
         FileHandle z = compressedPage(png);
-        com.badlogic.gdx.graphics.TextureData t = z != null ? new Dxt5TextureData(z)
+        com.badlogic.gdx.graphics.TextureData t = z != null ? new ZktxTextureData(z)
                 : new com.badlogic.gdx.graphics.glutils.PixmapTextureData(new com.badlogic.gdx.graphics.Pixmap(png), null, false, true);
         if (!t.isPrepared()) t.prepare(); // PixmapTextureData : déjà prêt (prepare() lèverait une exception)
         return t;
@@ -146,7 +149,7 @@ public class Sprites implements Disposable, FrameSource {
         return false;
     }
 
-    /** Fil de chargement : lecture du .atlas et des pages (DXT5 dézippées ou PNG décodés), sans appel OpenGL. */
+    /** Fil de chargement : lecture du .atlas et des pages (compressées dézippées ou PNG décodés), sans appel OpenGL. */
     private Pending decode(String lib) {
         TextureAtlas.TextureAtlasData data = new TextureAtlas.TextureAtlasData(atlasFile(lib), atlasFile(lib).parent(), false);
         com.badlogic.gdx.graphics.TextureData[] pages = new com.badlogic.gdx.graphics.TextureData[data.getPages().size];
@@ -183,7 +186,7 @@ public class Sprites implements Disposable, FrameSource {
     }
 
     /**
-     * Atlas isolé chargé tout de suite (pages DXT5 si présentes, sinon PNG), hors des bibliothèques de sprites :
+     * Atlas isolé chargé tout de suite (pages compressées si présentes, sinon PNG), hors des bibliothèques de sprites :
      * l'appelant le libère (introduction).
      */
     public static TextureAtlas loadAtlas(FileHandle atlas) {

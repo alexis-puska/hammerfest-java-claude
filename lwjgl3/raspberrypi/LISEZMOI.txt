@@ -1,0 +1,46 @@
+Hammerfest - Raspberry Pi 4 / 5
+===============================
+
+Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2006), licence CC BY-NC-SA 4.0.
+Version de test pour Raspberry Pi 4 et 5 (RetroPie ou Raspberry Pi OS). Les Pi 2 et 3 ne sont pas gérés.
+
+Lancer
+------
+Rien à installer : Java est fourni dans le dossier jre/.
+
+    tar xzf Hammerfest-*-raspberrypi-*.tar.gz
+    ./Hammerfest/hammerfest.sh              (plein écran)
+    ./Hammerfest/hammerfest.sh --fenetre    (dans une fenêtre, depuis le bureau)
+
+Paquet arm64 pour un système 64 bits, arm32 pour un système 32 bits (image RetroPie classique) ;
+la commande « getconf LONG_BIT » donne 64 ou 32. Le script le signale si le paquet ne correspond pas.
+
+Depuis la console de RetroPie (sans bureau), le script démarre un affichage X pour la partie. S'il
+indique que xinit manque, l'installer une fois : sudo apt install xserver-xorg xinit
+
+Retour de test
+--------------
+Envoyer le fichier hammerfest.log (et hammerfest-erreur.log s'il existe) du dossier Hammerfest, avec le
+modèle de Pi, sa mémoire (1, 2, 4 ou 8 Go) et la fluidité constatée. La ligne « [Textures] pages d'atlas
+ETC2 » indique si la carte graphique garde les textures compressées.
+
+-----------------------------------------------------------------------------------------------------------
+
+Hammerfest - Raspberry Pi 4 / 5 (English)
+=========================================
+
+Offline port of the Flash game "Hammerfest" (Motion Twin, 2006), CC BY-NC-SA 4.0 license.
+Test build for Raspberry Pi 4 and 5 (RetroPie or Raspberry Pi OS). Pi 2 and 3 are not supported.
+
+Run: nothing to install, Java is bundled in jre/.
+
+    tar xzf Hammerfest-*-raspberrypi-*.tar.gz
+    ./Hammerfest/hammerfest.sh              (fullscreen)
+    ./Hammerfest/hammerfest.sh --fenetre    (windowed, from the desktop)
+
+Use the arm64 package on a 64-bit system, arm32 on a 32-bit one (classic RetroPie image);
+"getconf LONG_BIT" prints 64 or 32. From the RetroPie console, the script starts an X display for the
+game; if it says xinit is missing, install it once: sudo apt install xserver-xorg xinit
+
+Feedback: please send hammerfest.log (and hammerfest-erreur.log if present), the Pi model, its memory
+and how smooth the game runs.

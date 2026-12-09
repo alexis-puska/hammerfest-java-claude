@@ -146,6 +146,22 @@ tasks.register('compressSprites', JavaExec) {
   args sprites.absolutePath
 }
 
+// ./gradlew tools:compressSpritesEtc2  ->  tools/build/etc2/sprites/<page>.zktx : les mêmes pages en ETC2 RGBA8, le
+// format compressé des Raspberry Pi 4 et 5 (OpenGL ES 3), qui ne gèrent pas DXT5. Embarquées à la place des pages DXT5
+// par le jar du paquet Raspberry Pi (lwjgl3:piJar).
+tasks.register('compressSpritesEtc2', JavaExec) {
+  group = 'hammerfest'
+  description = "Compresse les pages d'atlas de assets/sprites en ETC2 (.zktx) pour le paquet Raspberry Pi"
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'hammerfest.tools.CompressSprites'
+  maxHeapSize = '2g'
+  def sprites = new File(assetsDir, 'sprites')
+  def out = layout.buildDirectory.dir('etc2/sprites').get().asFile
+  inputs.files(fileTree(sprites) { include '*.png', '*.atlas' })
+  outputs.dir(out)
+  args '--etc2', sprites.absolutePath, out.absolutePath
+}
+
 // ./gradlew tools:packIntro  ->  assets/intro/intro.json, introDesert.json + atlas assets/sprites/intro.atlas
 // (export FFDec de ./export-intro.sh : XML et formes à 200 % dans build/swf-export/intro)
 tasks.register('packIntro', JavaExec) {

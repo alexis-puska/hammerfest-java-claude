@@ -13,12 +13,13 @@ Le plan, les choix techniques et l'état du portage sont décrits dans [PLAN.md]
 | Version                                   | Téléchargement                                                                                                         | Utilisation                                         |
 |-------------------------------------------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|
 | **Windows** (sans Java à installer)       | `Hammerfest-<version>-windows.zip` sur la [page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest) | dézipper, puis lancer `Hammerfest/Hammerfest.exe`   |
+| **Raspberry Pi 4 / 5** (test, sans Java à installer) | `Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits) ou `-arm32.tar.gz` (32 bits) sur la [page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest) | `tar xzf <paquet> && ./Hammerfest/hammerfest.sh` |
 | **Jar** (Windows, Linux, macOS ; Java 17+) | [Hammerfest.jar](https://github.com/alexis-puska/hammerfest-java-claude/releases/download/latest/Hammerfest.jar)       | double-clic ou `java -jar Hammerfest.jar`           |
 
 Ces fichiers sont reconstruits automatiquement par GitHub Actions à chaque push sur `main`
 ([page de la version](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest)). L'exe n'étant pas
 signé, Windows SmartScreen peut afficher un avertissement : *Informations complémentaires > Exécuter quand même*.
-Le numéro de version (`projectVersion` de `gradle.properties`) figure dans le nom du zip, le titre de la version
+Le numéro de version (`projectVersion` de `gradle.properties`) figure dans le nom des paquets, le titre de la version
 GitHub, l'écran titre du jeu et le titre de sa fenêtre.
 
 ## Prérequis
@@ -84,7 +85,8 @@ En partie, la touche **1** passe au niveau suivant (aide aux tests manuels, reti
 ## Créer la version à distribuer
 
 GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)) le fait à chaque PR et à chaque push sur
-`main` : compilation, tests puis `lwjgl3:packageWindows` sous Windows. Les deux fichiers sont joints au run (onglet
+`main` : compilation, tests puis `lwjgl3:packageWindows` sous Windows, et paquets Raspberry Pi sous Linux
+(`lwjgl3:piJar`, `package-raspberrypi.sh`). Les fichiers sont joints au run (onglet
 *Actions*) ; pour un push sur `main`, ils remplacent aussi ceux de la pré-release
 [`latest`](https://github.com/alexis-puska/hammerfest-java-claude/releases/tag/latest) (liens de
 [Télécharger](#télécharger)). En local :
@@ -112,6 +114,21 @@ Utilise `jpackage` et `jlink` du JDK 17 (aucun autre outil : pas de WiX, ce n'es
 
 La sauvegarde de l'exe est `dist/Hammerfest/app/save.json` ; elle est conservée quand on reconstruit, et le zip
 n'en contient pas.
+
+### Raspberry Pi 4 et 5 (sans Java installé, version de test)
+
+```bash
+./gradlew lwjgl3:piJar          # jar avec les pages d'atlas en ETC2 (tools:compressSpritesEtc2, ~2 min)
+./package-raspberrypi.sh        # sous Linux seulement (CI GitHub ou WSL)
+```
+
+Les Pi 4 et 5 ne gèrent pas les textures DXT5 du jeu sur ordinateur : `tools:compressSpritesEtc2` recompresse les
+pages d'atlas en ETC2 (format d'OpenGL ES 3, même taille que DXT5) dans `tools/build/etc2/sprites/`, et `piJar` les
+embarque à leur place. Le script produit `dist/Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits) et
+`-arm32.tar.gz` (système 32 bits, image RetroPie classique), chacun avec un Java 17 ARM (Temurin, téléchargé une fois
+dans `build/raspberrypi/`) et le lanceur `hammerfest.sh` : OpenGL ES (`--gles`), plein écran (`--fullscreen`), affichage
+X démarré par `xinit` depuis la console de RetroPie, journal dans `hammerfest.log`. Chez le testeur :
+`tar xzf <paquet> && ./Hammerfest/hammerfest.sh`.
 
 ## Sauvegarde d'exemple
 

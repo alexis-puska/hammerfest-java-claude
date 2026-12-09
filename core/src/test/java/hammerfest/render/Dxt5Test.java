@@ -84,8 +84,9 @@ class Dxt5Test {
         for (int i = 0; i < img.length; i++) img[i] = 0xFF000000 | i * 977;
         byte[] blocks = Dxt5.encode(img, w, h);
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        Dxt5.writeZktx(bo, blocks, w, h);
-        Dxt5.Image im = Dxt5.readZktx(new ByteArrayInputStream(bo.toByteArray()));
+        Zktx.write(bo, Dxt5.GL_COMPRESSED_RGBA_S3TC_DXT5, blocks, w, h);
+        Zktx.Image im = Zktx.read(new ByteArrayInputStream(bo.toByteArray()));
+        assertEquals(Dxt5.GL_COMPRESSED_RGBA_S3TC_DXT5, im.format);
         assertEquals(w, im.width);
         assertEquals(h, im.height);
         byte[] back = new byte[im.data.remaining()];

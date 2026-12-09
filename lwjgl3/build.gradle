@@ -5,7 +5,22 @@ application {
   applicationName = 'hammerfest'
 }
 
+configurations {
+  // jar Raspberry Pi seulement (piJar, option --gles du lanceur) : OpenGL ES du système (Mesa) au lieu d'OpenGL.
+  // Pas dans le jar ordinaire ni le paquet Windows (--gles n'y fonctionne pas).
+  piOnly { transitive = false }
+}
+
 dependencies {
+  // Liaisons OpenGL ES de LWJGL et leur bibliothèque native ARM. lwjgl-egl (Java seul) : sans lui, GLES cherche ses
+  // fonctions par la classe GL d'OpenGL bureau, qui s'initialise et bloque l'initialisation d'OpenGL ES.
+  piOnly "org.lwjgl:lwjgl-opengles:$lwjglVersion"
+  piOnly "org.lwjgl:lwjgl-opengles:$lwjglVersion:natives-linux-arm64"
+  piOnly "org.lwjgl:lwjgl-opengles:$lwjglVersion:natives-linux-arm32"
+  piOnly "org.lwjgl:lwjgl-egl:$lwjglVersion"
+  // Lwjgl3GLES20 (GL20 de libGDX sur OpenGL ES) ; son chargeur ANGLE et ses bibliothèques ANGLE (Windows, Mac,
+  // Linux x64) sont retirés du jar Pi : libGDX ignore alors ANGLE et ouvre l'OpenGL ES du système par EGL.
+  piOnly "com.badlogicgames.gdx:gdx-lwjgl3-angle:$gdxVersion"
   implementation project(':core')
   implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
   implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
@@ -33,6 +48,33 @@ tasks.named('jar') {
   from rootProject.file('assets')
   exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'save.json', 'save.json.*', 'save-avant-quetes.json',
       'hammerfest-erreur.log', 'sprites/*.png', 'sprites/*.tmp'
+}
+
+// Jar du paquet Raspberry Pi : ./gradlew lwjgl3:piJar  ->  lwjgl3/build/libs/hammerfest-pi.jar
+// Comme le jar ordinaire, mais pages d'atlas en ETC2 (tools:compressSpritesEtc2) à la place des pages DXT5, que les
+// Raspberry Pi 4 et 5 ne gèrent pas, et OpenGL ES (configuration piOnly) ; sans les bibliothèques natives Windows et
+// macOS. Empaqueté avec un Java ARM par ./package-raspberrypi.sh (CI GitHub, sous Linux).
+tasks.register('piJar', Jar) {
+  group = 'hammerfest'
+  description = 'Jar du paquet Raspberry Pi (pages d\'atlas ETC2) dans lwjgl3/build/libs/hammerfest-pi.jar'
+  archiveFileName = 'hammerfest-pi.jar'
+  manifest { attributes 'Main-Class': application.mainClass }
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  dependsOn configurations.runtimeClasspath, configurations.piOnly, ':tools:compressSpritesEtc2'
+  from sourceSets.main.output
+  from({ (configurations.runtimeClasspath + configurations.piOnly).collect { it.isDirectory() ? it : zipTree(it) } }) {
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', '**/*.dll', '**/*.dylib', 'windows/**', 'macos/**',
+        'META-INF/windows/**', 'META-INF/macos/**',
+        // gdx-lwjgl3-angle : seulement Lwjgl3GLES20
+        'com/badlogic/gdx/backends/lwjgl3/angle/ANGLELoader*', 'linux64/libEGL.so', 'linux64/libGLESv2.so'
+  }
+  from(rootProject.file('assets')) {
+    exclude 'save.json', 'save.json.*', 'save-avant-quetes.json', 'hammerfest-erreur.log', 'hammerfest.log',
+        'sprites/*.png', 'sprites/*.tmp', 'sprites/*.zktx'
+  }
+  into('sprites') {
+    from(project(':tools').layout.buildDirectory.dir('etc2/sprites')) { include '*.zktx' }
+  }
 }
 
 // Jeu à distribuer : ./gradlew lwjgl3:dist  ->  dist/Hammerfest.jar (double-clic : ouvre le jeu, Java 17+ requis)
