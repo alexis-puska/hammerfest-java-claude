@@ -16,8 +16,9 @@ import hammerfest.save.AudioSettings;
 
 /**
  * Options : volume de la musique et des bruitages, musique coupée (aussi touche M, en jeu et dans les menus), langue des textes du jeu
- * (fr, en, es : messages, objets, quêtes et contrées d'origine). Réglages enregistrés dans save.json. Taille de la
- * fenêtre ×1 / ×2 (action immédiate, non enregistrée : le jeu s'ouvre toujours en ×2), tremblements de l'écran.
+ * (fr, en, es : messages, objets, quêtes et contrées d'origine), plein écran (aussi touche F11, partout),
+ * tremblements de l'écran. Réglages enregistrés dans save.json. Taille de la fenêtre ×1 / ×2 (action immédiate, non
+ * enregistrée : la fenêtre s'ouvre toujours en ×2).
  */
 public class OptionsScreen extends MenuScreen {
 
@@ -30,6 +31,19 @@ public class OptionsScreen extends MenuScreen {
     /** Lecteur de l'écran : bruitage d'essai quand on lâche le curseur. */
     private final Audio preview = new Audio();
     private final CheckBox mute;
+    /** Case « Plein écran » (null si la plateforme ne le permet pas) et dernier état de la fenêtre qu'elle a suivi. */
+    private CheckBox fullscreen;
+    private boolean wasFullscreen;
+
+    @Override
+    public void render(float delta) {
+        // case à jour après la touche F11 ou un bouton de taille de fenêtre
+        if (fullscreen != null && game.window.isFullscreen() != wasFullscreen) {
+            wasFullscreen = !wasFullscreen;
+            fullscreen.setChecked(wasFullscreen);
+        }
+        super.render(delta);
+    }
 
     @Override
     protected void toggleMusic() {
@@ -129,6 +143,20 @@ public class OptionsScreen extends MenuScreen {
             }
         });
         panel.add(shake).left().padBottom(10).row();
+        if (game.window.canFullscreen()) {
+            wasFullscreen = game.window.isFullscreen();
+            CheckBox full = new CheckBox(Tr.t(" Plein écran (touche F11)"), skin);
+            full.getImageCell().padRight(6);
+            full.setChecked(wasFullscreen);
+            full.addListener(new ChangeListener() {
+                @Override
+                public void changed(ChangeEvent event, Actor actor) {
+                    if (full.isChecked() != game.window.isFullscreen()) game.setFullscreen(full.isChecked());
+                }
+            });
+            fullscreen = full;
+            panel.add(full).left().padBottom(10).row();
+        }
         int maxScale = game.window.maxScale();
         if (maxScale > 0) {
             Table sizes = new Table();
@@ -139,7 +167,7 @@ public class OptionsScreen extends MenuScreen {
                 b.addListener(new ChangeListener() {
                     @Override
                     public void changed(ChangeEvent event, Actor actor) {
-                        if (!b.isDisabled()) game.window.setScale(s);
+                        if (!b.isDisabled()) game.setWindowScale(s);
                     }
                 });
                 sizes.add(b).width(140).height(30).padRight(8);

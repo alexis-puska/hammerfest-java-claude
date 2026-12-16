@@ -12,6 +12,8 @@ Rien à installer : Java est fourni dans le dossier jre/.
     ./Hammerfest/hammerfest.sh              (plein écran)
     ./Hammerfest/hammerfest.sh --fenetre    (dans une fenêtre, depuis le bureau)
 
+La touche F11 passe du plein écran à la fenêtre et inversement.
+
 Paquet arm64 pour un système 64 bits, arm32 pour un système 32 bits (image RetroPie classique) ;
 la commande « getconf LONG_BIT » donne 64 ou 32. Le script le signale si le paquet ne correspond pas.
 
@@ -37,6 +39,8 @@ Run: nothing to install, Java is bundled in jre/.
     tar xzf Hammerfest-*-raspberrypi-*.tar.gz
     ./Hammerfest/hammerfest.sh              (fullscreen)
     ./Hammerfest/hammerfest.sh --fenetre    (windowed, from the desktop)
+
+F11 switches between fullscreen and windowed.
 
 Use the arm64 package on a 64-bit system, arm32 on a 32-bit one (classic RetroPie image);
 "getconf LONG_BIT" prints 64 or 32. From the RetroPie console, the script starts an X display for the

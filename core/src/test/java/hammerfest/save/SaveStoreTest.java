@@ -19,6 +19,7 @@ class SaveStoreTest {
         s.stats.bestScore = 123456;
         s.stats.maxLevel = 42;
         s.stats.gamesPlayed = 3;
+        s.fullscreen = true;
         s.lastMode = "timeattack";
         s.lastOptions.add("mirror");
 
@@ -36,6 +37,7 @@ class SaveStoreTest {
         assertTrue(r.unlockedFamilies.contains(100));
         assertTrue(r.unlockedOptions.contains("mirror"));
         assertTrue(r.unlockedModes.contains("timeattack"));
+        assertTrue(r.fullscreen);
         assertEquals(123456, r.stats.bestScore);
         assertEquals(42, r.stats.maxLevel);
         assertEquals(3, r.stats.gamesPlayed);

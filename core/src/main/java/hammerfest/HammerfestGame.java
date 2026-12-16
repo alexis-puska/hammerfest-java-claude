@@ -2,6 +2,7 @@ package hammerfest;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Texture;
 import hammerfest.data.GameData;
@@ -31,7 +32,7 @@ public class HammerfestGame extends Game {
     /** Ouverture du port de jeu (UPnP sur le bureau), fournie par le lanceur de la plateforme. */
     public final hammerfest.net.PortService ports;
 
-    /** Taille de la fenêtre (Options : fenêtre ×1 / ×2), fournie par le lanceur de la plateforme. */
+    /** Plein écran et taille de la fenêtre (Options : fenêtre ×1 / ×2), fournis par le lanceur de la plateforme. */
     public final WindowControl window;
 
     public HammerfestGame() {
@@ -57,6 +58,7 @@ public class HammerfestGame extends Game {
         String dir = System.getProperty(SAVE_DIR_PROPERTY);
         store = new SaveStore(dir != null ? Gdx.files.absolute(dir + "/save.json") : Gdx.files.local("save.json"));
         save = store.load();
+        if (save.fullscreen) window.setFullscreen(true); // dès que possible : la fenêtre vient de s'ouvrir
         hammerfest.input.Gamepads.settings = save.controls; // réglages des manettes partagés par les écrans
         hammerfest.render.Audio.settings = save.audio;
         data = GameData.load(Gdx.files.internal("data"), save.lang);
@@ -79,6 +81,39 @@ public class HammerfestGame extends Game {
         data = GameData.load(Gdx.files.internal("data"), code);
         quests = new QuestBook(data.quests);
         quests.update(save);
+        persist();
+    }
+
+    /** F11 : plein écran ou fenêtre, sur tous les écrans (menus, introduction, partie). */
+    @Override
+    public void render() {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) setFullscreen(!window.isFullscreen());
+        super.render();
+    }
+
+    /**
+     * Plein écran ou retour à la fenêtre, enregistré pour le lancement suivant. Différé entre deux images : libGDX
+     * redessine le jeu pendant le changement de taille, ce qui imbriquerait deux rendus.
+     */
+    public void setFullscreen(boolean on) {
+        if (!window.canFullscreen()) return;
+        Gdx.app.postRunnable(() -> {
+            window.setFullscreen(on);
+            saveFullscreen();
+        });
+    }
+
+    /** Fenêtre à la taille exacte de la zone de jeu × {@code scale} (quitte le plein écran). */
+    public void setWindowScale(int scale) {
+        Gdx.app.postRunnable(() -> {
+            window.setScale(scale);
+            saveFullscreen();
+        });
+    }
+
+    private void saveFullscreen() {
+        if (save.fullscreen == window.isFullscreen()) return;
+        save.fullscreen = window.isFullscreen();
         persist();
     }
 

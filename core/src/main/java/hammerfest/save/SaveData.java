@@ -38,6 +38,9 @@ public class SaveData {
     /** Tremblements de l'écran (explosions, boss…) ; décochés dans les Options : écran fixe. */
     public boolean screenShake = true;
 
+    /** Jeu en plein écran (touche F11 ou Options), repris au lancement suivant. */
+    public boolean fullscreen;
+
     /** Réglages des manettes (écran Commandes). */
     public ControlSettings controls = new ControlSettings();
 

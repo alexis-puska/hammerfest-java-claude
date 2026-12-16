@@ -195,7 +195,9 @@ Crochets des écrans : `onDirection` (titre : langue), `onConfirm` (titre : cont
 de SoccerFest), **Partie multi**, **Frigo**, **Quêtes** (76, validées automatiquement d'après le frigo), **Intro**,
 **Statistiques**, **Profil** (nom de 3 à 16 caractères, obligatoire pour le multi), **Commandes**, **Options** (volumes
 musique et bruitages, musique coupée, langue des textes du jeu fr/en/es, `save.AudioSettings` ; tremblements de
-l'écran, `SaveData.screenShake`), **Quitter**. Langue
+l'écran, `SaveData.screenShake` ; plein écran, `SaveData.fullscreen`, aussi touche F11 sur tous les écrans :
+`HammerfestGame.setFullscreen`, plein écran exclusif à la résolution du bureau, retour à la fenêtre d'avant par
+`Lwjgl3WindowControl`), **Quitter**. Langue
 choisie aussi sur l'écran titre (`HammerfestGame.setLanguage` : données et quêtes rechargées). Menus du portage traduits
 (`ui.Tr.t("texte français")`, table `data/lang/ui.json` en/es ; `TrTest` vérifie qu'aucun texte ne manque).
 Récapitulatif en fin de partie (score, quêtes terminées, objets rangés au frigo en liste défilante ; score des joueurs

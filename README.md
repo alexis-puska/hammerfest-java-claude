@@ -59,6 +59,9 @@ Le dossier de travail est `assets/` : la sauvegarde `assets/save.json` y est cr�
 La fenêtre s'ouvre en ×2 (840 × 1088, la résolution des sprites, donc le plus net) si l'écran le permet. Agrandie ou
 en plein écran, l'image suit la taille de la fenêtre. *Options > Affichage* la remet en ×1 ou ×2 sans relancer le jeu.
 
+**F11** passe en plein écran et en revient, dans les menus comme en partie (aussi *Options > Affichage*) ; le choix est
+repris au lancement suivant.
+
 ### Depuis un IDE
 
 **IntelliJ IDEA**

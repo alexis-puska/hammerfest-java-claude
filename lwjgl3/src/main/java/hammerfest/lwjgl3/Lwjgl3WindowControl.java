@@ -7,13 +7,56 @@ import hammerfest.WindowControl;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Taille de la fenêtre sur le bureau (GLFW) : zone de jeu 420 × 544 × N, sortie du plein écran ou de l'agrandissement
- * d'abord (une fenêtre agrandie ignorerait la nouvelle taille), puis centrée par libGDX.
+ * Fenêtre sur le bureau (GLFW). Taille : zone de jeu 420 × 544 × N, sortie du plein écran ou de l'agrandissement
+ * d'abord (une fenêtre agrandie ignorerait la nouvelle taille), puis centrée par libGDX. Plein écran exclusif à la
+ * résolution du bureau (l'écran ne change pas de mode), avec retour à la fenêtre d'avant.
  */
 final class Lwjgl3WindowControl implements WindowControl {
 
     /** Place réservée à la barre de titre et aux bords de la fenêtre. */
     static final int DECORATION_MARGIN = 80;
+
+    /** Fenêtre d'avant le plein écran ; largeur 0 si le jeu a été lancé en plein écran (--fullscreen). */
+    private int windowedWidth, windowedHeight;
+    private boolean wasMaximized;
+
+    @Override
+    public boolean canFullscreen() {
+        return true;
+    }
+
+    @Override
+    public boolean isFullscreen() {
+        return Gdx.graphics.isFullscreen();
+    }
+
+    @Override
+    public void setFullscreen(boolean on) {
+        if (on == isFullscreen()) return;
+        Lwjgl3Window window = ((Lwjgl3Graphics) Gdx.graphics).getWindow();
+        if (on) {
+            com.badlogic.gdx.Graphics.DisplayMode mode = Gdx.graphics.getDisplayMode(Gdx.graphics.getMonitor());
+            // fenêtre agrandie : rétablie d'abord, pour retenir sa vraie taille et sa position
+            wasMaximized = isMaximized(window);
+            if (wasMaximized) window.restoreWindow();
+            int[] w = new int[1], h = new int[1];
+            GLFW.glfwGetWindowSize(window.getWindowHandle(), w, h);
+            windowedWidth = w[0];
+            windowedHeight = h[0];
+            Gdx.graphics.setFullscreenMode(mode);
+        } else if (windowedWidth > 0) {
+            Gdx.graphics.setWindowedMode(windowedWidth, windowedHeight);
+            if (wasMaximized) window.maximizeWindow();
+        } else {
+            float scale = Lwjgl3Launcher.windowScale();
+            Gdx.graphics.setWindowedMode(Math.round(Lwjgl3Launcher.GAME_WIDTH * scale),
+                    Math.round(Lwjgl3Launcher.GAME_HEIGHT * scale));
+        }
+    }
+
+    private static boolean isMaximized(Lwjgl3Window window) {
+        return GLFW.glfwGetWindowAttrib(window.getWindowHandle(), GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE;
+    }
 
     @Override
     public int maxScale() {
@@ -25,7 +68,7 @@ final class Lwjgl3WindowControl implements WindowControl {
     public void setScale(int scale) {
         if (scale < 1) return;
         Lwjgl3Window window = ((Lwjgl3Graphics) Gdx.graphics).getWindow();
-        if (!Gdx.graphics.isFullscreen() && GLFW.glfwGetWindowAttrib(window.getWindowHandle(), GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE) {
+        if (!Gdx.graphics.isFullscreen() && isMaximized(window)) {
             window.restoreWindow();
         }
         Gdx.graphics.setWindowedMode(Lwjgl3Launcher.GAME_WIDTH * scale, Lwjgl3Launcher.GAME_HEIGHT * scale);
