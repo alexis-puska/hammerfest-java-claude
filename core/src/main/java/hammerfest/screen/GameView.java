@@ -1233,6 +1233,8 @@ public final class GameView implements Disposable {
     }
     /** Partie en ligne : nom du joueur connecté (affiché à gauche du second bandeau), null hors ligne. */
     public String onlineWith;
+    /** Partie en ligne : ping avec l'autre joueur en ms (-1 pas encore mesuré), affiché dans le second bandeau. */
+    public java.util.function.IntSupplier ping;
 
     /** gui.GameInterface : vies (BASE_X, BASE_X_RIGHT, BASE_WIDTH), au plus 8 chapeaux puis « + ». */
     static final int MAX_LIVES = 8;
@@ -1376,12 +1378,24 @@ public final class GameView implements Disposable {
         batch.draw(white, 0, -BAND_HEIGHT, LevelRenderer.DOC_WIDTH, BAND_HEIGHT);
         batch.setColor(Color.WHITE);
         float y = -BAND_HEIGHT / 2f + 5;
-        if (onlineWith != null) { // en ligne : joueur connecté à gauche, comment quitter à droite
+        if (onlineWith != null) { // en ligne : joueur connecté à gauche, ping, comment quitter à droite
             font.setColor(LEVEL_COLOR);
             font.draw(batch, Tr.t("En ligne avec ") + onlineWith, 6, y);
             GlyphLayout q = new GlyphLayout(font, footer);
+            float footerX = LevelRenderer.DOC_WIDTH - 6 - q.width;
             font.setColor(0.7f, 0.7f, 0.75f, 1);
-            font.draw(batch, footer, LevelRenderer.DOC_WIDTH - 6 - q.width, y);
+            font.draw(batch, footer, footerX, y);
+            if (ping != null) {
+                int ms = ping.getAsInt();
+                String text = Tr.t("Ping ") + (ms < 0 ? "..." : ms + " ms");
+                // vert : fluide ; orange : léger retard ; rouge : saccades probables
+                if (ms < 0) font.setColor(0.7f, 0.7f, 0.75f, 1);
+                else if (ms < 80) font.setColor(0.45f, 0.9f, 0.45f, 1);
+                else if (ms < 150) font.setColor(1f, 0.75f, 0.3f, 1);
+                else font.setColor(1f, 0.4f, 0.35f, 1);
+                GlyphLayout p = new GlyphLayout(font, text);
+                font.draw(batch, text, footerX - 14 - p.width, y);
+            }
             font.setColor(Color.WHITE);
             return;
         }

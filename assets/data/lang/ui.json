@@ -142,6 +142,7 @@
   "Pas de réponse de l'hôte": {"en": "No answer from the host", "es": "Sin respuesta del anfitrión"},
   "Pas de réponse de l'hôte : demande annulée.": {"en": "No answer from the host: request cancelled.", "es": "Sin respuesta del anfitrión: solicitud cancelada."},
   "Pause": {"en": "Pause", "es": "Pausa"},
+  "Ping ": {"en": "Ping ", "es": "Ping "},
   "Plusieurs boutons peuvent faire la même action.": {"en": "Several buttons can share the same action.", "es": "Varios botones pueden hacer la misma acción."},
   "Portage hors ligne": {"en": "Offline port", "es": "Versión sin conexión"},
   "Pour jouer par Internet, le port ": {"en": "To play over the Internet, port ", "es": "Para jugar por Internet, el puerto "},

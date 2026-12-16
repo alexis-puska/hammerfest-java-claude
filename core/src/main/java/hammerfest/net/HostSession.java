@@ -30,6 +30,8 @@ public final class HostSession implements Closeable {
     private final Deque<Object[]> waiting = new ArrayDeque<>();
     private volatile Connection peer;
     private volatile String peerName;
+    /** Ping du joueur accepté (nouveau compteur pour chaque joueur : KryoNet numérote les pings par connexion). */
+    private volatile PingMeter pingMeter = new PingMeter();
 
     public HostSession(String hostName) {
         this.hostName = hostName;
@@ -37,6 +39,7 @@ public final class HostSession implements Closeable {
         server.addListener(new Listener() {
             @Override
             public void received(Connection c, Object o) {
+                if (c == peer) pingMeter.received(c, o);
                 onReceived(c, o);
             }
 
@@ -69,6 +72,13 @@ public final class HostSession implements Closeable {
 
     public boolean hasPeer() {
         return peer != null && peer.isConnected();
+    }
+
+    /** Ping avec le joueur accepté en ms, -1 tant qu'il n'est pas mesuré ; à appeler à chaque image (envoie les mesures). */
+    public int ping() {
+        PingMeter m = pingMeter;
+        m.tick(peer);
+        return m.ms();
     }
 
     /** Prochain événement, ou null. */
@@ -140,6 +150,7 @@ public final class HostSession implements Closeable {
         r.accepted = true;
         r.hostName = hostName;
         pending.sendTCP(r);
+        pingMeter = new PingMeter();
         peer = pending;
         peerName = name;
         pending = null;

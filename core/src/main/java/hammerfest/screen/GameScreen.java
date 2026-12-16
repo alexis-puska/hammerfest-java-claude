@@ -79,6 +79,7 @@ public class GameScreen extends ScreenAdapter {
         game.start(startLevel(mode, opts, game), mode.players);
         if (host != null) {
             view.onlineWith = host.peerName();
+            view.ping = host::ping;
             Net.StartGame start = new Net.StartGame();
             start.modeId = mode.id;
             start.options = opts.toArray(new String[0]);

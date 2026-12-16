@@ -21,9 +21,15 @@ import com.badlogic.gdx.utils.Disposable;
  */
 public final class Ui implements Disposable {
 
-    /** Taille logique des écrans de menu : fond d'origine 420x500 à l'échelle 1,5. */
+    /**
+     * Taille logique des écrans de menu : largeur du fond d'origine (420) à l'échelle 1,5, hauteur aux proportions
+     * de la fenêtre du jeu (document 420 × 520 + second bandeau) : 630 × 816, sans bandes noires au-dessus et
+     * au-dessous des menus. Le fond d'origine (420 × 500) couvre l'écran, posé en bas (MenuScreen).
+     */
     public static final float WIDTH = 630;
-    public static final float HEIGHT = 750;
+    public static final float HEIGHT = WIDTH
+            * (hammerfest.render.LevelRenderer.DOC_HEIGHT + hammerfest.screen.GameView.BAND_HEIGHT)
+            / hammerfest.render.LevelRenderer.DOC_WIDTH;
 
     public static final Color PANEL = new Color(0.05f, 0.09f, 0.2f, 0.78f);
     public static final Color ACCENT = new Color(1f, 0.82f, 0.25f, 1f);

@@ -57,6 +57,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         this.client = client;
         this.view = new GameView(app, GameModes.mode(start.modeId));
         view.onlineWith = client.hostName();
+        view.ping = client::ping;
         this.modeId = start.modeId;
         predictor = new hammerfest.sim.MovePredictor(view.sprites());
     }

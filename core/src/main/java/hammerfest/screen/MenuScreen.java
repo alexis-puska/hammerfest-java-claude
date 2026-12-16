@@ -49,7 +49,10 @@ public abstract class MenuScreen extends ScreenAdapter {
         this.skin = game.ui.skin;
         this.stage = new Stage(new FitViewport(Ui.WIDTH, Ui.HEIGHT));
 
-        Image bg = new Image(game.menuBackground);
+        // fond 420 × 500 un peu moins haut que l'écran : agrandi sans déformation pour le couvrir, posé en bas
+        // (sol et falaise visibles), quelques pixels des bords gauche et droit coupés
+        Image bg = new Image(new com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable(game.menuBackground),
+                com.badlogic.gdx.utils.Scaling.fill, com.badlogic.gdx.utils.Align.bottom);
         bg.setFillParent(true);
         stage.addActor(bg);
         root.setFillParent(true);

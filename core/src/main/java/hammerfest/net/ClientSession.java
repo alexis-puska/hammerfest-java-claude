@@ -23,12 +23,14 @@ public final class ClientSession implements Closeable {
     private volatile boolean waitingAnswer, accepted, closing;
     private volatile long askedAt;
     private volatile String hostName;
+    private final PingMeter pingMeter = new PingMeter();
 
     public ClientSession() {
         Net.register(client.getKryo());
         client.addListener(new Listener() {
             @Override
             public void received(Connection c, Object o) {
+                pingMeter.received(c, o);
                 onReceived(o);
             }
 
@@ -99,6 +101,12 @@ public final class ClientSession implements Closeable {
 
     public boolean isAccepted() {
         return accepted;
+    }
+
+    /** Ping avec l'hôte en ms, -1 tant qu'il n'est pas mesuré ; à appeler à chaque image (envoie les mesures). */
+    public int ping() {
+        if (accepted && !closing) pingMeter.tick(client);
+        return pingMeter.ms();
     }
 
     public void send(Object o) {

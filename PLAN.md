@@ -281,7 +281,9 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 - **Modes** : Aventure, Apprentissage, Time Attack (seul et à deux), multi coopératif, SoccerFest, Tubercourse ; options
   (miroir, cauchemar, ninjutsu, explosifs instables, partage de vies, contrôle du ballon, tornade).
 - **Interface** : bandeau d'origine (lettres ramassées, chapeaux de vie et « + », score, niveau), second bandeau
-  (niveau, joueurs ; en ligne : joueur connecté et comment quitter), parchemin des messages, nom de la contrée,
+  (niveau, joueurs ; en ligne : joueur connecté, ping avec l'autre joueur (`PingMeter` : ping intégré de KryoNet,
+  une mesure par seconde, vert / orange / rouge) et comment quitter) ; menus aux mêmes proportions que la fenêtre de
+  jeu (`Ui.HEIGHT` = 816, fond posé en bas, sans bandes noires), parchemin des messages, nom de la contrée,
   alertes (« VITE ! », boss…), carte (C), pause avec aide, musique et bruitages, particules ; effets d'origine
   (`FxPlayer` : échelle, rotation, alpha, fusion overlay ; reflet `shine`, poussière `dust`, gouttes de pluie),
   flèche « niveau suivant » (`Game.exitArrow`), flèche d'entrée (5 rebonds), pointeur du tutoriel, messages « Clé
