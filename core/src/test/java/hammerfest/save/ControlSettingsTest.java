@@ -70,6 +70,19 @@ class ControlSettingsTest {
     }
 
     @Test
+    void quitActionIsKeptAndListedOnce() {
+        ControlSettings s = new ControlSettings();
+        s.setButton(0, ControlSettings.SELECT, ControlSettings.QUIT);
+        s.sanitize();
+        assertEquals(ControlSettings.QUIT, s.faces[0][ControlSettings.SELECT], "Quitter la partie gardé au rechargement");
+        assertEquals(ControlSettings.NONE, ControlSettings.defaultButtons()[ControlSettings.SELECT], "aucun bouton par défaut");
+        int[] seen = new int[ControlSettings.ACTION_NAMES.length];
+        for (int a : ControlSettings.MENU_ORDER) seen[a]++;
+        for (int a = 0; a < seen.length; a++) assertEquals(1, seen[a], "action " + a + " une fois dans la liste");
+        assertEquals(ControlSettings.NONE, ControlSettings.MENU_ORDER[ControlSettings.MENU_ORDER.length - 1], "Aucune en dernier");
+    }
+
+    @Test
     void detectsPlayStationPads() {
         assertTrue(ControlSettings.isPlayStation("DualSense Wireless Controller"));
         assertTrue(ControlSettings.isPlayStation("PS4 Controller"));

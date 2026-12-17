@@ -2,7 +2,8 @@
 # Paquets Raspberry Pi 4 / 5 : dist/Hammerfest-<version>-raspberrypi-<arm64|arm32>.tar.gz
 #   ./gradlew lwjgl3:piJar               (jar avec les pages d'atlas en ETC2)
 #   ./package-raspberrypi.sh [arm64] [arm32]   (les deux par défaut)
-# Chaque paquet : Hammerfest/{hammerfest.sh, Hammerfest.jar, jre/ (Java 17 Temurin ARM), LISEZMOI.txt}.
+# Chaque paquet : Hammerfest/{hammerfest.sh, install-retropie.sh, hammerfest.png, hammerfest-logo.png,
+# Hammerfest.jar, jre/ (Java 17 Temurin ARM), LISEZMOI.txt}.
 # À lancer sous Linux (CI GitHub, ou WSL) : le tar doit garder les droits d'exécution (java, hammerfest.sh) et les
 # liens symboliques du Java ARM, ce que le tar de Git Bash sous Windows ne garantit pas.
 # Java ARM téléchargé depuis Adoptium (api.adoptium.net), gardé dans build/raspberrypi/ d'une fois sur l'autre.
@@ -40,11 +41,16 @@ for arch in "${ARCHES[@]}"; do
     mkdir -p "$stage/Hammerfest/jre"
     tar -xzf "$jre" -C "$stage/Hammerfest/jre" --strip-components=1
     cp "$JAR" "$stage/Hammerfest/Hammerfest.jar"
-    cp lwjgl3/raspberrypi/hammerfest.sh lwjgl3/raspberrypi/LISEZMOI.txt "$stage/Hammerfest/"
+    cp lwjgl3/raspberrypi/hammerfest.sh lwjgl3/raspberrypi/install-retropie.sh lwjgl3/raspberrypi/LISEZMOI.txt \
+        "$stage/Hammerfest/"
+    # images du menu Ports d'EmulationStation (install-retropie.sh) : capture du jeu, logo du titre agrandi ×2 (waifu2x)
+    cp lwjgl3/raspberrypi/hammerfest-capture.png "$stage/Hammerfest/hammerfest.png"
+    cp lwjgl3/raspberrypi/hammerfest-logo.png "$stage/Hammerfest/"
     # fins de ligne Unix quoi qu'il arrive (dépôt cloné sous Windows avec core.autocrlf)
-    sed -i 's/\r$//' "$stage/Hammerfest/hammerfest.sh" "$stage/Hammerfest/LISEZMOI.txt"
-    chmod 755 "$stage/Hammerfest/hammerfest.sh"
-    chmod 644 "$stage/Hammerfest/LISEZMOI.txt" "$stage/Hammerfest/Hammerfest.jar"
+    sed -i 's/\r$//' "$stage/Hammerfest/hammerfest.sh" "$stage/Hammerfest/install-retropie.sh" "$stage/Hammerfest/LISEZMOI.txt"
+    chmod 755 "$stage/Hammerfest/hammerfest.sh" "$stage/Hammerfest/install-retropie.sh"
+    chmod 644 "$stage/Hammerfest/LISEZMOI.txt" "$stage/Hammerfest/hammerfest.png" "$stage/Hammerfest/hammerfest-logo.png" \
+        "$stage/Hammerfest/Hammerfest.jar"
     echo "$VERSION" > "$stage/Hammerfest/VERSION"
     echo "$arch" > "$stage/Hammerfest/ARCH"
     out="dist/Hammerfest-$VERSION-raspberrypi-$arch.tar.gz"

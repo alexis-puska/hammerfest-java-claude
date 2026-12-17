@@ -310,6 +310,7 @@ public class GameScreen extends ScreenAdapter {
         pollNetwork();
         if (gamepads.consumePause() && !finished) togglePause();
         if (gamepads.consumeMap() && !finished && view.hasMap()) toggleMap();
+        if (gamepads.consumeQuit() && !finished) finish(); // bouton réglé sur « Quitter la partie » : comme Échap
         if (!view.paused && !finished) {
             accumulator += Math.min(delta, 0.25f);
             int steps = 0;

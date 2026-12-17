@@ -131,7 +131,8 @@ embarque à leur place. Le script produit `dist/Hammerfest-<version>-raspberrypi
 `-arm32.tar.gz` (système 32 bits, image RetroPie classique), chacun avec un Java 17 ARM (Temurin, téléchargé une fois
 dans `build/raspberrypi/`) et le lanceur `hammerfest.sh` : OpenGL ES (`--gles`), plein écran (`--fullscreen`), affichage
 X du bureau rejoint s'il est déjà lancé, sinon démarré par `xinit` depuis la console (RetroPie, Recalbox), journal dans `hammerfest.log`. Chez le testeur :
-`tar xzf <paquet> && ./Hammerfest/hammerfest.sh`.
+`tar xzf <paquet> && ./Hammerfest/hammerfest.sh`. Sous RetroPie, `./Hammerfest/install-retropie.sh` ajoute le jeu au
+menu Ports d'EmulationStation (lancement à la manette, logo et description ; `--desinstaller` pour le retirer).
 
 ## Sauvegarde d'exemple
 
@@ -182,9 +183,11 @@ conversion. Elles lisent les sources d'origine de `original_sources/`.
 | Bombe en haut   | flèche bas            | F                 | Y / Triangle, LB / L1         |
 | Carte           | C                     | C                 | B / Rond                      |
 | Pause           | P                     | P                 | Menu / Options                |
+| Quitter la partie | Échap               | Échap             | aucun bouton (à régler)       |
 
 Les boutons de la manette (façade, gâchettes, clics des sticks, View / Create) se règlent dans le menu
-**Commandes**, avec les vibrations et la zone morte du stick.
+**Commandes**, avec les vibrations et la zone morte du stick. L'action « Quitter la partie » (retour au menu, comme
+Échap) peut y être donnée à un bouton, par exemple View / Create : utile sans clavier (RetroPie).
 
 ## Arborescence
 

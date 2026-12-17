@@ -253,10 +253,14 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 - **Écran Commandes** (`ControlsScreen`, réglages `save.ControlSettings`) : manette d'Igor et de Sandy par menu
   déroulant (échange si l'autre l'avait, « aucune » = clavier) ; toucher l'un des deux affiche son réglage ; dessin
   de la manette (Xbox / DualSense, `tools/ui/pad-images.sh`) entouré d'un menu déroulant par bouton réglable (11 :
-  4 de droite, gâchettes hautes et basses, clics des sticks, View/Create ; Sauter, Bombe, Bombe en haut, Carte, Pause
-  ou Aucune ; plusieurs boutons peuvent avoir la même action, avertissement si saut ou bombe n'a aucun bouton), icône
+  4 de droite, gâchettes hautes et basses, clics des sticks, View/Create ; Sauter, Bombe, Bombe en haut, Carte, Pause,
+  Quitter la partie (0.2.18, comme Échap : `GameScreen.finish`, en ligne `OnlineClientScreen.leave` ; aucun bouton par
+  défaut, valeur 6 dans save.json, après Aucune = 5) ou Aucune ; plusieurs boutons peuvent avoir la même action, avertissement si saut ou bombe n'a aucun bouton), icône
   qui s'allume et nom du bouton à l'appui ; vibrations (activation, intensité : explosion proche, vie perdue, boss
   touché, `screen/Rumble`) et zone morte du stick. Les anciens réglages à 4 boutons sont complétés au chargement.
+- **Menus à la manette, direction tenue (0.2.18)** : une direction déjà tenue à l'ouverture d'un écran est ignorée
+  jusqu'à son relâchement (`MenuScreen.heldAtOpen`) ; avant, l'écran titre reconstruit après un changement de langue
+  reprenait la direction tenue comme un nouvel appui et passait d'une langue à l'autre en rafale.
 - En solo, toutes les manettes jouent Igor ; à deux sur le poste, chacun sa manette. En ligne, le joueur qui rejoint
   joue Sandy avec le réglage d'Igor de son poste, ce que rappelle un libellé du réglage d'Igor dans l'écran Commandes.
 
@@ -348,8 +352,16 @@ FAi- **À tester** : écran Commandes et navigation dans les menus avec de vraie
   fenêtre et plein écran, ETC2 gardé compressé. Ligne `[Textures] pages d'atlas ETC2` du journal : compressées par la carte
   ou décompressées par le processeur. **À tester par des testeurs RetroPie** : démarrage d'X, OpenGL ES 3 et ETC2
   sur la carte, fluidité, mémoire (Pi 4 1 Go juste, 2 Go conseillé : pages ETC2 anims + gfx ≈ 210 Mo, ending
-  ≈ 70 Mo, plus Java). Ensuite : `install-retropie.sh` (lanceur dans les Ports, manette), puis fonds et dalles HD
-  non compressés à réduire si la mémoire manque.
+  ≈ 70 Mo, plus Java). Ensuite : fonds et dalles HD non compressés à réduire si la mémoire manque.
+- **Entrée RetroPie (0.2.18)** : `install-retropie.sh` du paquet (`lwjgl3/raspberrypi/`), lancé par l'utilisateur pi
+  sans sudo : `~/RetroPie/roms/ports/Hammerfest.sh` qui passe par `runcommand` (`/opt/retropie/configs/ports/
+  hammerfest/emulators.cfg`, comme les ports de RetroPie ; lancement direct si runcommand manque), entrée de la
+  liste de jeux (`gamelist.xml` du dossier des jeux s'il existe, sinon `~/.emulationstation/gamelists/ports/`,
+  autres jeux gardés, ancienne entrée remplacée) avec description et logo du titre (`hammerfest.png` du paquet =
+  `mainTitle.png`) ; propose `sudo apt install xserver-xorg xinit` si X manque (`--oui` sans question) ;
+  `--desinstaller` retire tout sauf le dossier du jeu. Vérifié sous Docker (RetroPie simulé, runcommand imité, chemin
+  avec espace, liste existante ou `<gameList />`, XML validé par xmllint) ; à confirmer sur un vrai RetroPie.
+  Recalbox : pas de `.sh` dans ses Ports ni de X, non géré pour l'instant.
 - **Pi 2 / 3 non gérés** : VideoCore IV sans ETC2 (ETC1 sans transparence : deux textures + shader, ou RGBA4444
   ×1), textures dans la réserve CMA (256 Mo par défaut, 384-512 Mo au plus) alors que le jeu en demande ≈ 840 Mo
   en RGBA.

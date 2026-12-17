@@ -45,7 +45,7 @@ public final class Gamepads extends ControllerAdapter implements Disposable {
     private final int[] pending = new int[4];
     /** Gâchettes basses enfoncées, par manette (gauche, droite) : détection de l'appui. */
     private final boolean[][] triggers = new boolean[4][2];
-    private boolean pausePressed, mapPressed, confirmPressed, backPressed, startPressed;
+    private boolean pausePressed, mapPressed, quitPressed, confirmPressed, backPressed, startPressed;
     private boolean available = true;
 
     public Gamepads() {
@@ -226,6 +226,7 @@ public final class Gamepads extends ControllerAdapter implements Disposable {
         if (i >= 0 && i < pending.length) pending[i] |= actionBit(action);
         if (action == ControlSettings.MAP) mapPressed = true;
         if (action == ControlSettings.PAUSE) pausePressed = true;
+        if (action == ControlSettings.QUIT) quitPressed = true;
     }
 
     @Override
@@ -274,6 +275,13 @@ public final class Gamepads extends ControllerAdapter implements Disposable {
         return p;
     }
 
+    /** Bouton réglé sur « Quitter la partie » pressé depuis le dernier appel. */
+    public boolean consumeQuit() {
+        boolean p = quitPressed;
+        quitPressed = false;
+        return p;
+    }
+
     /** Directions de toutes les manettes à cet instant (navigation dans les menus). */
     public int menuBits() {
         if (!available) return 0;
@@ -310,7 +318,7 @@ public final class Gamepads extends ControllerAdapter implements Disposable {
     /** Oublie les appuis en attente (changement d'écran). */
     public void clear() {
         java.util.Arrays.fill(pending, 0);
-        pausePressed = mapPressed = confirmPressed = backPressed = startPressed = false;
+        pausePressed = mapPressed = quitPressed = confirmPressed = backPressed = startPressed = false;
     }
 
     @Override

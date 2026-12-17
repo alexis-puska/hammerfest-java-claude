@@ -11,9 +11,15 @@ import java.util.List;
  */
 public class ControlSettings {
 
-    /** Actions affectables aux boutons. */
-    public static final int JUMP = 0, BOMB = 1, BOMB_UP = 2, MAP = 3, PAUSE = 4, NONE = 5;
-    public static final String[] ACTION_NAMES = {"Sauter", "Bombe", "Bombe en haut", "Carte", "Pause", "Aucune"};
+    /**
+     * Actions affectables aux boutons (valeurs enregistrées dans save.json : une nouvelle action prend la valeur
+     * suivante, sans renuméroter). QUIT : quitter la partie et revenir au menu, comme Échap.
+     */
+    public static final int JUMP = 0, BOMB = 1, BOMB_UP = 2, MAP = 3, PAUSE = 4, NONE = 5, QUIT = 6;
+    public static final String[] ACTION_NAMES = {"Sauter", "Bombe", "Bombe en haut", "Carte", "Pause", "Aucune",
+            "Quitter la partie"};
+    /** Ordre des actions dans la liste de l'écran Commandes : « Aucune » en dernier. */
+    public static final int[] MENU_ORDER = {JUMP, BOMB, BOMB_UP, MAP, PAUSE, QUIT, NONE};
 
     /**
      * Boutons réglables, par position (la même sur Xbox et PlayStation) : les 4 de droite, gâchettes hautes (LB/RB,

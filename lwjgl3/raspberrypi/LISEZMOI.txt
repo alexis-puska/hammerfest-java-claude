@@ -21,6 +21,18 @@ Si un bureau est déjà lancé (Raspberry Pi OS), le jeu s'ouvre dessus, même l
 Depuis la console de RetroPie ou Recalbox (sans bureau), le script démarre un affichage X pour la partie.
 S'il indique que xinit manque, l'installer une fois : sudo apt install xserver-xorg xinit
 
+RetroPie : menu Ports d'EmulationStation
+----------------------------------------
+Pour lancer le jeu à la manette depuis EmulationStation, une fois (avec l'utilisateur pi, sans sudo) :
+
+    ./Hammerfest/install-retropie.sh
+
+puis redémarrer EmulationStation (Start > Quit > Restart EmulationStation) : Hammerfest apparaît dans Ports,
+avec son logo. Le script propose d'installer X s'il manque. « Quitter » dans le menu du jeu revient à
+EmulationStation. En partie, sans clavier : menu Commandes, donner « Quitter la partie » à un
+bouton (View / Create par exemple) pour revenir au menu du jeu. Pour retirer l'entrée : ./Hammerfest/install-retropie.sh --desinstaller
+Ne pas déplacer le dossier Hammerfest ensuite (ou relancer install-retropie.sh).
+
 Retour de test
 --------------
 Envoyer le fichier hammerfest.log (et hammerfest-erreur.log s'il existe) du dossier Hammerfest, avec le
@@ -48,6 +60,12 @@ Use the arm64 package on a 64-bit system, arm32 on a 32-bit one (classic RetroPi
 it, even when started from the console or over SSH. From the RetroPie or Recalbox console (no desktop), the
 script starts an X display for the game; if it says xinit is missing, install it once:
 sudo apt install xserver-xorg xinit
+
+RetroPie: run ./Hammerfest/install-retropie.sh once (as user pi, no sudo), then restart EmulationStation:
+Hammerfest shows up in Ports, with its logo, playable with a gamepad. It offers to install X if missing.
+"Quitter" (Quit) in the game menu returns to EmulationStation. Without a keyboard, give "Quitter la partie"
+(Quit the game) to a gamepad button in the Commandes (Controls) menu to leave a game.
+Remove: install-retropie.sh --desinstaller
 
 Feedback: please send hammerfest.log (and hammerfest-erreur.log if present), the Pi model, its memory
 and how smooth the game runs.

@@ -143,6 +143,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         }
         if (gamepads.consumePause()) requestPause(false);
         if (gamepads.consumeMap() && view.hasMap()) requestPause(true);
+        if (gamepads.consumeQuit()) leave(Tr.t("Vous avez quitté la partie")); // comme Échap
         sinceCurrent += delta;
         tickVisual(delta);
         view.showFps = Gdx.input.isKeyPressed(hammerfest.input.Keyboard.letter('f')); // GameMode.getControls, touche 70

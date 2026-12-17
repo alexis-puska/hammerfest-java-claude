@@ -195,6 +195,11 @@ public abstract class MenuScreen extends ScreenAdapter {
     private Vector2 lastCenter;
     private int lastDir;
     private float repeat;
+    /**
+     * Direction tenue à l'ouverture de l'écran, ignorée jusqu'à ce qu'elle soit relâchée : sinon un écran
+     * reconstruit (écran titre après un changement de langue) la prend pour un nouvel appui et enchaîne les langues.
+     */
+    private int heldAtOpen = -1;
 
     private static final Color HIGHLIGHT = new Color(1f, 0.85f, 0.35f, 1f);
     /** Défilement d'une liste par flèche, en pixels du menu. */
@@ -299,6 +304,11 @@ public abstract class MenuScreen extends ScreenAdapter {
             return;
         }
         int dir = gamepads.menuBits();
+        if (heldAtOpen < 0) heldAtOpen = dir;
+        if (heldAtOpen != 0) {
+            if ((dir & heldAtOpen) == 0) heldAtOpen = 0; // relâchée : la navigation reprend
+            dir &= ~heldAtOpen;
+        }
         repeat -= delta;
         if (dir != 0 && (dir != lastDir || repeat <= 0)) {
             direction(dir);

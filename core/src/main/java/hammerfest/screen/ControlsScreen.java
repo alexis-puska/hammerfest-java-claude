@@ -268,11 +268,17 @@ public class ControlsScreen extends MenuScreen {
         panel.add(label(Tr.t("Vibrations : explosion proche, vie perdue, boss touché."), "dim")).left().row();
     }
 
-    /** Noms des actions des boutons dans la langue choisie. */
+    /** Noms des actions des boutons dans la langue choisie, dans l'ordre de {@link ControlSettings#MENU_ORDER}. */
     private static List<String> actionNames() {
         List<String> out = new ArrayList<>();
-        for (String a : ControlSettings.ACTION_NAMES) out.add(Tr.t(a));
+        for (int a : ControlSettings.MENU_ORDER) out.add(Tr.t(ControlSettings.ACTION_NAMES[a]));
         return out;
+    }
+
+    /** Rang de l'action {@code action} dans la liste affichée. */
+    private static int menuIndex(int action) {
+        for (int i = 0; i < ControlSettings.MENU_ORDER.length; i++) if (ControlSettings.MENU_ORDER[i] == action) return i;
+        return 0;
     }
 
     /** Colonne de lignes « icône du bouton + action » ; survoler une ligne affiche le nom du bouton sous le dessin. */
@@ -285,8 +291,8 @@ public class ControlsScreen extends MenuScreen {
             Table row = new Table();
             row.add(icon).size(26, 26).padRight(4);
             String name = Tr.t(BUTTON_NAMES[type][button]);
-            TextButton dd = dropdown(actionNames(), settings.faces[editPid][button], 142, a -> {
-                settings.setButton(editPid, button, a);
+            TextButton dd = dropdown(actionNames(), menuIndex(settings.faces[editPid][button]), 142, i -> {
+                settings.setButton(editPid, button, ControlSettings.MENU_ORDER[i]);
                 save();
                 build();
             }, () -> buttonName.setText(name));
