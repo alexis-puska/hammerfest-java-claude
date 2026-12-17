@@ -130,7 +130,7 @@ pages d'atlas en ETC2 (format d'OpenGL ES 3, même taille que DXT5) dans `tools/
 embarque à leur place. Le script produit `dist/Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits) et
 `-arm32.tar.gz` (système 32 bits, image RetroPie classique), chacun avec un Java 17 ARM (Temurin, téléchargé une fois
 dans `build/raspberrypi/`) et le lanceur `hammerfest.sh` : OpenGL ES (`--gles`), plein écran (`--fullscreen`), affichage
-X démarré par `xinit` depuis la console de RetroPie, journal dans `hammerfest.log`. Chez le testeur :
+X du bureau rejoint s'il est déjà lancé, sinon démarré par `xinit` depuis la console (RetroPie, Recalbox), journal dans `hammerfest.log`. Chez le testeur :
 `tar xzf <paquet> && ./Hammerfest/hammerfest.sh`.
 
 ## Sauvegarde d'exemple

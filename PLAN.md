@@ -330,14 +330,15 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 
 FAi- **À tester** : écran Commandes et navigation dans les menus avec de vraies manettes Xbox et DualSense
   (gâchettes LT/RT, L2/R2 comprises), vibrations comprises. Validés le 09/12 : jeu en ligne avec des joueurs
-  distants, variantes « sans arme » et têtes de SoccerFest, navigation des menus au clavier.
+  distants, variantes « sans arme » et têtes de SoccerFest, navigation des menus au clavier. Validé le 16/12 : ping affiché en ligne.
 - **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre), 6 (bouclier de 2 minutes) et 4
   (ordre d'élimination du niveau parfait) des tests manuels.
 - **Raspberry Pi 4 / 5, paquet de test (09/12)** : `Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits)
   et `-arm32.tar.gz` (32 bits, image RetroPie classique), publiés par la CI (job `raspberrypi` sous Linux :
   `lwjgl3:piJar` puis `package-raspberrypi.sh`, pages ETC2 en cache). Contenu : jar à pages ETC2, Java 17 Temurin
   ARM, `hammerfest.sh` (fichiers de `lwjgl3/raspberrypi/`) qui vérifie que le Java correspond au système
-  (`getconf LONG_BIT`), démarre X par `xinit` depuis la console de RetroPie (sinon indique
+  (`getconf LONG_BIT`), rejoint l'affichage X déjà lancé (bureau, X11 ou Xwayland, détecté par `/tmp/.X<n>-lock`
+  d'un processus vivant, 0.2.17) sinon démarre X par `xinit` sur le premier numéro libre (sinon indique
   `sudo apt install xserver-xorg xinit`), lance `--gles --fullscreen` (`--fenetre` pour le bureau) et écrit
   `hammerfest.log`. OpenGL ES : réglage `GLEmulation.ANGLE_GLES20` de libGDX, contexte EGL de Mesa ; jar Pi
   seulement (configuration `piOnly` de `lwjgl3/build.gradle`) : `lwjgl-opengles` + natives ARM, `lwjgl-egl` (sans
