@@ -42,7 +42,7 @@ public class Game {
 
     public LevelSet set;
     public final FrameSource frames;
-    private final Random rng;
+    private final SimRandom rng;
     /** Hasard des effets purement visuels (vibrations…) : ne décale pas celui de la simulation. */
     public final Random visualRng = new Random(7);
     private final Set<Integer> families;
@@ -57,7 +57,10 @@ public class Game {
     public final double gFriction = FRICTION_GROUND;
     public final double sFriction = FRICTION_SLIDE;
     public boolean fl_ice, fl_aqua, fl_nightmare, fl_bombExpert;
-    /** Ennemis placés selon leur côté de l'écran plutôt qu'au hasard (GameMode.fl_static). */
+    /**
+     * GameMode.fl_static (Time Attack) : sens de départ des ennemis fixe au lieu du hasard. Marcheurs vers la droite
+     * (le test du côté de l'écran a lieu avant leur placement, à x = 0, comme dans l'original), volants vers la gauche.
+     */
     public boolean fl_static;
     /** Facteur de vitesse global des ennemis (GameMode.speedFactor). */
     public double badSpeedFactor = 1.0;
@@ -175,7 +178,7 @@ public class Game {
     public Game(LevelSet set, FrameSource frames, long seed, Set<Integer> families, Set<String> options) {
         this.set = set;
         this.frames = frames;
-        this.rng = new Random(seed);
+        this.rng = new SimRandom(seed);
         this.families = new HashSet<>(families);
         this.options = new HashSet<>(options);
         fl_nightmare = options.contains("nightmare") || options.contains("nightmaremulti");
@@ -763,6 +766,64 @@ public class Game {
         forcedGoto(levelId + 1);
     }
 
+    // État de la partie au début du niveau, rendu par restartLevel (les joueurs gardent le leur : saveLevelStart)
+    private final RandomTable startItems = new RandomTable();
+    private final Map<Integer, Integer> startPicks = new HashMap<>();
+    private boolean startVisited, startWarp, startPrepared;
+    private long startRandom;
+    private int startCombo, startTrack, startMapEvents;
+    private Integer startFakeLevel;
+
+    /** Début d'un niveau : retient de quoi le relancer. */
+    private void saveLevelStart() {
+        startItems.copyFrom(randItems);
+        startPicks.clear();
+        startPicks.putAll(picks);
+        startVisited = isVisited();
+        startWarp = fl_warpStart;
+        startCombo = maxCombo;
+        startTrack = currentTrack;
+        startMapEvents = mapEvents.size();
+        startFakeLevel = fakeLevelId;
+        for (Player p : players) p.saveLevelStart();
+    }
+
+    /**
+     * Entraînement (touche 7) : relance le niveau en cours. Ennemis, objets et script repartent du début, les joueurs
+     * reviennent à leur point d'apparition avec les vies, les lettres CRISTAL, le score et les bonus permanents qu'ils
+     * avaient en entrant ; les objets ramassés dans le niveau sont rendus. Le hasard reprend comme à l'entrée : mêmes sens
+     * de départ, mêmes objets. Sans effet dans les modes chronométrés et au SoccerFest, pendant un changement de niveau
+     * et pendant la séquence de fin.
+     *
+     * @return true si le niveau a été relancé
+     */
+    public boolean restartLevel() {
+        if (fl_gameOver || scrolling() || nextLink != null || endModeTimer > 0) return false;
+        if (fl_timeAttack || fl_bossRush || fl_soccer) return false;
+        int version = world.version;
+        loadLevel(levelId);
+        world.version = version + 1; // grille renvoyée au rendu même si elle a été modifiée pendant le niveau
+        if (!startVisited) visited.remove(currentKey); // loadLevel marque le niveau quitté
+        randItems.copyFrom(startItems);
+        picks.clear();
+        picks.putAll(startPicks);
+        while (mapEvents.size() > startMapEvents) mapEvents.remove(mapEvents.size() - 1);
+        fl_warpStart = startWarp;
+        fakeLevelId = startFakeLevel;
+        maxCombo = startCombo;
+        currentTrack = startTrack;
+        shakeTimer = 0;
+        for (Player p : players) p.restoreLevelStart();
+        rng.restore(startRandom);
+        if (startPrepared) { // entré par défilement : script lu une 1re fois avant les ennemis, comme à l'entrée
+            prepareLevel();
+            script.compile();
+            levelPrepared = true;
+        }
+        onLevelReady();
+        return true;
+    }
+
     /**
      * SpecialManager.warpZone : arrivée d'un saut de {@code w} niveaux, arrêtée sur un niveau de boss et avant un
      * niveau vide (frontière d'une dimension, fin du parcours) ; vaut le niveau courant si le saut est impossible.
@@ -940,6 +1001,7 @@ public class Game {
 
     void onLevelReady() {
         progress(Double.NaN); // GameMechanics.parseCurrentIA : la jauge est retirée à chaque niveau
+        startPrepared = levelPrepared;
         if (!levelPrepared) prepareLevel();
         levelPrepared = false;
         startLevel();
@@ -947,6 +1009,7 @@ public class Game {
 
     /** GameMode.initLevel : remise à zéro du niveau et script du niveau (sans le lancer). */
     private void prepareLevel() {
+        startRandom = rng.state(); // avant la 1re lecture du script
         levelStartMs = chronoMs();
         fl_badsCallback = false;
         clearBg(); // fxMan.clear
@@ -973,6 +1036,7 @@ public class Game {
 
     /** onLevelReady après le défilement (GameMode.onLevelReady / startLevel) : joueurs, ennemis, objets, alertes. */
     private void startLevel() {
+        saveLevelStart();
         if (fl_warpStart) { // Adventure.onLevelReady : porte secrète à l'arrivée du raccourci
             if (isMainWorld()) {
                 // (le y d'origine utilise x_ctr sur playerY : reproduit tel quel)
@@ -1405,6 +1469,7 @@ public class Game {
     /** Parcours de Time Attack {@code run} : niveaux run*9 et suivants, sans miroir ni cauchemar. */
     public void setTimeAttack(int run) {
         fl_timeAttack = true;
+        fl_static = true; // même départ à chaque course
         taFirstLevel = run * 9;
         fl_mirror = false;
         fl_nightmare = false;

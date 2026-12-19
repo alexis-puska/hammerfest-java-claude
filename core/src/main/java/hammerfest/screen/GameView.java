@@ -119,6 +119,14 @@ public final class GameView implements Disposable {
         p.dispose();
     }
 
+    /** Niveau relancé (touche 7) : effets, particules et messages du niveau retirés, comme à un changement de niveau. */
+    void restartLevel() {
+        shownKey = null;
+        popups.clear();
+        perfects.clear();
+        alertText = null;
+    }
+
     /** Images des clips, pour l'animation des décors côté simulation (ScriptEngine.tickDecors). */
     public Sprites sprites() {
         return sprites;

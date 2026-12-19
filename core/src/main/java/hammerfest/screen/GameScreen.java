@@ -173,6 +173,11 @@ public class GameScreen extends ScreenAdapter {
                     if (!finished) game.debugShield();
                     return true;
                 }
+                // Entraînement : 7 = relance le niveau en cours (en local seulement)
+                if (keycode == Input.Keys.NUM_7 || keycode == Input.Keys.NUMPAD_7) {
+                    if (!finished && !view.paused && host == null && game.restartLevel()) view.restartLevel();
+                    return true;
+                }
                 // TEMPORAIRE (tests manuels) : 4 = affiche / masque l'ordre d'élimination du niveau parfait. À retirer.
                 if (keycode == Input.Keys.NUM_4 || keycode == Input.Keys.NUMPAD_4) {
                     showOrder = !showOrder;

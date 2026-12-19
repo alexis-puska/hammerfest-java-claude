@@ -25,7 +25,8 @@ Les chemins sont centralisés dans `tools/build.gradle` (`sourceDir`), `export-g
   des classes POJO (`LevelData`, `QuestDef`, `ItemFamily`, `PortalData`, `SaveData`…). Les XML d'origine ne servent
   qu'à la conversion (`./gradlew tools:convertData`).
 - **Simulation** : `core/.../sim`, sans dépendance libGDX, à pas fixe de **32 cycles/s** (`Data.SECOND = 32`, `tmod = 1`),
-  déterministe (RNG à graine). Les clips Flash qui jouent seuls (effets, décors, boucles) suivent la cadence du
+  déterministe (RNG à graine). Sens de départ des ennemis au hasard (abricot : toujours à gauche), sauf en Time Attack
+  (`Game.fl_static`, 0.2.21 : marcheurs à droite, volants à gauche), comme dans l'original. Les clips Flash qui jouent seuls (effets, décors, boucles) suivent la cadence du
   SWF d'origine, **40 images/s** (`Const.CLIP_FRAMES_PER_CYCLE`, `Const.clipAge`) ; les effets attachés par
   `FxManager.attachFx` avancent eux d'une image par cycle (`Animation.update` fait `nextFrame()`, qui arrête la lecture
   automatique : `FxPlayer`), sauf ceux attachés directement (`FxPlayer.SELF_PLAYING`). Toutes les entrées passent par `InputFrame` (1 octet de bits), en solo comme en multi.
@@ -308,6 +309,11 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   `Entity.glow`, `RenderFrame.glows` : silhouette teintée décalée d'1 px dans 4 directions, `GameView.drawGlow`) ; nuages du talisman scorpide ; points gagnés (clip popScore : couleur
   et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
   maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
+- **Entraînement** (0.2.21, absent de l'original) : touche 7, relance le niveau en cours (`Game.restartLevel`). État
+  retenu au début de chaque niveau (`Game.saveLevelStart`, `Player.saveLevelStart`) : vies, lettres CRISTAL, score,
+  bonus permanents, objets ramassés, tirage des objets. Le hasard reprend comme à l'entrée (`SimRandom`) : mêmes sens
+  de départ des ennemis, mêmes objets. En local seulement, hors Time Attack, Tubercourse et SoccerFest.
+  Test : `RestartLevelTest`.
 - **Frigo, quêtes, statistiques** : `Profile.applyResult` en fin de partie (Apprentissage exclu).
 - **Mode aquatique** (variable dynamique `AQUA`, posée par **aucun** niveau d'origine : prévu par Motion Twin mais
   jamais activé ; porté le 03/12 pour plus tard, inactif) : chute ralentie (×0,3), glisse, 3 sauts dans l'eau, bulles

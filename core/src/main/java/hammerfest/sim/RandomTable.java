@@ -22,6 +22,13 @@ public class RandomTable {
         put(id, 0);
     }
 
+    /** Reprend les poids d'une autre table (niveau relancé : objets uniques ramassés remis au tirage). */
+    void copyFrom(RandomTable other) {
+        weights.clear();
+        weights.putAll(other.weights);
+        sum = other.sum;
+    }
+
     public boolean isEmpty() {
         return sum <= 0;
     }

@@ -70,6 +70,21 @@ public class SpecialManager {
         }
     }
 
+    /** Effets permanents en cours (niveau relancé : {@link #restorePerm}). */
+    public List<Integer> permanents() {
+        return new ArrayList<>(permList);
+    }
+
+    /** Remet les effets permanents {@code ids} ; leurs valeurs (bombes, vitesse…) sont remises par le joueur. */
+    public void restorePerm(List<Integer> ids) {
+        clearPerm();
+        for (int id : ids) {
+            permanent(id);
+            if (id == 94) global(id);
+            if (id == 95) player.curse(CURSE_MULTIPLY);
+        }
+    }
+
     public void clearRec() {
         recurring.clear();
     }

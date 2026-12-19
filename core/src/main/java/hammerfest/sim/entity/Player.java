@@ -402,9 +402,8 @@ public class Player extends Physics {
         super.killHit(sign * (game.tmod <= 0.6 ? 40 : 20));
     }
 
-    @Override
-    public void resurrect() {
-        game.registerMapEvent(EVENT_DEATH, null); // GameMode.onResurrect
+    /** Joueur remis à son point d'apparition, sous bouclier, avec la bombe classique. */
+    private void respawn() {
         super.resurrect();
         moveTo(xCtr(world.data.playerX), yCtr(world.data.playerY));
         dx = 0;
@@ -413,6 +412,63 @@ public class Player extends Physics {
         changeWeapon(WEAPON_B_CLASSIC);
         oxygen = 100;
         fl_knock = false;
+    }
+
+    /** Animation d'apparition, commandes verrouillées jusqu'à sa fin. */
+    private void playRespawn() {
+        playAnim(Anim.PLAYER_RESURRECT);
+        fl_stickyAnim = true;
+        fl_lockControls = true;
+    }
+
+    // État au début du niveau, rendu par Game.restartLevel (touche 7)
+    private int startLives, startScore, startExtraLife, startMaxBombs;
+    private double startSpeed, startFall;
+    private java.util.List<Integer> startExtends = java.util.List.of(), startPerm = java.util.List.of();
+
+    /** Début d'un niveau : retient vies, lettres CRISTAL (dans l'ordre), score et bonus permanents. */
+    public void saveLevelStart() {
+        startLives = lives;
+        startScore = score;
+        startExtraLife = extraLifeCurrent;
+        startMaxBombs = maxBombs;
+        startSpeed = speedFactor;
+        startFall = fl_kill ? 1.0 : fallFactor; // à deux, l'autre joueur peut changer de niveau pendant une mort
+        startExtends = new java.util.ArrayList<>(extendOrder);
+        startPerm = specialMan.permanents();
+    }
+
+    /** Niveau relancé : vies, lettres, score et bonus du début du niveau ; joueur à son point d'apparition. */
+    public void restoreLevelStart() {
+        lives = startLives;
+        score = startScore;
+        extraLifeCurrent = startExtraLife;
+        java.util.Arrays.fill(extendList, false);
+        extendOrder.clear();
+        for (int id : startExtends) {
+            extendList[id] = true;
+            extendOrder.add(id);
+        }
+        specialMan.clearTemp();
+        specialMan.clearRec();
+        unstick(); // malédiction affichée
+        specialMan.restorePerm(startPerm);
+        respawn();
+        maxBombs = startMaxBombs;
+        speedFactor = startSpeed;
+        fallFactor = startFall;
+        knockTimer = 0;
+        lockTimer = 0;
+        coolDown = 0;
+        fl_stickyAnim = false;
+        animId = -1; // l'animation en cours (mort, carotte…) ne bloque pas celle d'apparition
+        playRespawn();
+    }
+
+    @Override
+    public void resurrect() {
+        game.registerMapEvent(EVENT_DEATH, null); // GameMode.onResurrect
+        respawn();
         specialMan.clearTemp();
         specialMan.clearPerm();
         specialMan.clearRec();
@@ -421,9 +477,7 @@ public class Player extends Physics {
             game.script.onPlayerBirth();
             game.script.onPlayerDeath();
         }
-        playAnim(Anim.PLAYER_RESURRECT);
-        fl_stickyAnim = true;
-        fl_lockControls = true;
+        playRespawn();
         if (game.fl_nightmare) speedFactor = 1.3;
         if (boosted(game)) speedFactor = game.fl_nightmare ? 1.6 : 1.3;
         game.upgradePlayer(this); // BossRush.onResurrect

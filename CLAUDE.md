@@ -31,6 +31,9 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - JSON : classes de données POJO lues/écrites par Jackson (`hammerfest.json.Jsons`), jamais de JsonValue manuel.
 - Textes du portage : `Tr.t("texte français")` (`hammerfest.ui.Tr`), traductions en/es dans `assets/data/lang/ui.json` (vérifié par `TrTest`).
 
+## Entraînement
+- Touche **7** en partie (en local, hors Time Attack, Tubercourse et SoccerFest) : relance le niveau en cours (`Game.restartLevel`, `GameScreen`) ; ennemis, objets et script au départ, joueurs à leur point d'apparition avec les vies, lettres CRISTAL, score et bonus permanents de l'entrée du niveau ; même hasard (sens de départ des ennemis, objets).
+
 ## Contournements temporaires (à supprimer en fin de portage)
 - Touche **1** en partie : saut au niveau suivant (`Game.debugSkipLevel`, `GameScreen`), pour les tests manuels.
 - Touche **2** en partie : une vie de plus pour chaque joueur (`Game.debugAddLife`, `GameScreen`), pour les tests manuels.
