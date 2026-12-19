@@ -261,6 +261,74 @@ class BadTest {
         }
     }
 
+    /** Niveau de trois ennemis : cerise, litchi, cerise. */
+    static Game litchiLevel() {
+        LevelData l = GameTest.level(15, 3, 14);
+        l.badList.add(new LevelData.Bad(Const.BAD_CERISE, 8, 14));
+        l.badList.add(new LevelData.Bad(Const.BAD_LITCHI, 12, 14));
+        l.badList.add(new LevelData.Bad(Const.BAD_CERISE, 16, 14));
+        LevelSet set = new LevelSet("test");
+        set.levels.add(l);
+        set.levels.add(GameTest.level(15, 5, 5));
+        Game g = new Game(set, FrameSource.DEFAULT, 3L, Set.of(), Set.of());
+        g.start(0, 1);
+        g.players().get(0).shield(Const.SECOND * 1000);
+        GameTest.run(g, 20, 0);
+        return g;
+    }
+
+    static void kill(Game g, Bad b) {
+        assertFalse(b.fl_kill);
+        b.killHit(1);
+        assertTrue(b.fl_kill);
+        GameTest.run(g, 1, 0);
+    }
+
+    /** Bug de l'original corrigé : casser la carapace du litchi ne fait plus perdre le super-objet. */
+    @Test
+    void breakingTheLitchiShellKeepsThePerfectOrder() {
+        // carapace cassée avant toute mort, ou quand vient le tour du litchi ; puis litchi tué à son rang ou en dernier
+        for (boolean early : new boolean[]{true, false}) {
+            for (boolean inOrder : new boolean[]{true, false}) {
+                Game g = litchiLevel();
+                java.util.List<hammerfest.sim.entity.Entity> bads = new java.util.ArrayList<>(g.getList(Const.BAD));
+                Bad first = (Bad) bads.get(0), litchi = (Bad) bads.get(1), last = (Bad) bads.get(2);
+                if (!early) kill(g, first);
+                litchi.freeze(100);
+                GameTest.run(g, 1, 0);
+                assertTrue(litchi.fl_destroy);
+                Bad weak = null;
+                for (var e : g.getList(Const.BAD)) if (e instanceof hammerfest.sim.entity.bad.Fruits.LitchiWeak) weak = (Bad) e;
+                assertNotNull(weak);
+                assertEquals(early ? java.util.List.of(first.uniqId, weak.uniqId, last.uniqId)
+                        : java.util.List.of(weak.uniqId, last.uniqId), g.perfectOrder, "le litchi garde son rang");
+                assertEquals(3, g.perfectCount, "toujours trois ennemis : rang du cristal inchangé");
+                assertEquals(3, g.badCount);
+                if (early) kill(g, first);
+                kill(g, inOrder ? weak : last);
+                kill(g, inOrder ? last : weak);
+                GameTest.run(g, Const.SECOND * 4, 0);
+                assertTrue(g.fl_clear);
+                assertEquals(inOrder ? 1 : 0, g.countList(Const.SUPA), "carapace " + (early ? "cassée tôt" : "à son tour")
+                        + (inOrder ? ", ordre suivi : super-objet" : ", ordre non suivi : pas de super-objet"));
+            }
+        }
+    }
+
+    /** Litchi tué d'un coup (forceKill) hors de l'ordre, puis gelé dans sa chute : l'ordre reste cassé. */
+    @Test
+    void shellBrokenAfterDeathDoesNotRepairTheOrder() {
+        Game g = litchiLevel();
+        Bad litchi = (Bad) g.getList(Const.BAD).get(1);
+        litchi.forceKill(1);
+        litchi.freeze(100);
+        GameTest.run(g, 1, 0);
+        assertEquals(3, g.perfectOrder.size());
+        assertEquals(litchi.uniqId, g.perfectOrder.get(1), "le litchi mort reste dans l'ordre");
+        assertEquals(3, g.perfectCount);
+        assertFalse(g.debugPerfectPossible());
+    }
+
     @Test
     void visitedLevelsAreNotRepopulated() {
         LevelSet set = new LevelSet("test");

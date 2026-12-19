@@ -244,6 +244,7 @@ public final class Fruits {
         void weaken() {
             if (child != null) return;
             child = (LitchiWeak) attach(game, BAD_LITCHI_WEAK, x, y - CASE_HEIGHT);
+            game.replaceBad(this, child); // garde son rang dans l'ordre du niveau parfait
             child.angerMore();
             child.updateSpeed();
             child.halt();

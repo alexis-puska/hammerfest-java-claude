@@ -1131,6 +1131,18 @@ public class Game {
         }
     }
 
+    /**
+     * Ennemi qui change de forme (litchi qui perd sa carapace) : {@code b} prend la place de {@code old} dans l'ordre
+     * du niveau parfait et ne compte pas comme un ennemi de plus. Écart voulu avec l'original, où l'ancien numéro
+     * restait dans l'ordre : casser une carapace faisait perdre le super-objet.
+     */
+    public void replaceBad(hammerfest.sim.entity.Bad old, hammerfest.sim.entity.Bad b) {
+        forgetBad(b);
+        if (old.fl_kill) return; // déjà tué : sa mort a compté (dans l'ordre ou non), le remplaçant n'y change rien
+        int rank = perfectOrder.indexOf(old.uniqId);
+        if (rank >= 0) perfectOrder.set(rank, b.uniqId);
+    }
+
     // ------------------------------------------------------------------ niveaux visités (GameMechanics)
 
     /** Niveaux déjà parcourus, clé dimension * 10000 + niveau. */

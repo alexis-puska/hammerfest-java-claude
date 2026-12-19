@@ -289,6 +289,9 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 - **Ennemis** : tous ceux de l'Aventure et des dimensions (fruits, lance, volants, framboise, wallwalkers : blob et
   scie), hurry up (colère puis boule de feu par joueur), boss Chauve-souris et Tuberculoz (barre de vie
   d'origine à gauche, éclair du tube à chaque coup), fin du jeu (prison, ascenseur).
+  Écart voulu avec l'original (0.2.20) : le litchi qui perd sa carapace garde son rang dans l'ordre du niveau
+  parfait et ne compte pas comme un ennemi de plus (`Game.replaceBad`) ; dans l'original, casser une carapace
+  empêchait toujours le super-objet. Les deux petits abricots restent de nouveaux ennemis, à tuer en dernier.
 - **Portails et dimensions** : adventure, deepnight, hiko, ayame, hk ; portails flottants, vortex animés.
 - **Modes** : Aventure, Apprentissage, Time Attack (seul et à deux), multi coopératif, SoccerFest, Tubercourse ; options
   (miroir, cauchemar, ninjutsu, explosifs instables, partage de vies, contrôle du ballon, tornade).
