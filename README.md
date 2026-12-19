@@ -184,10 +184,16 @@ conversion. Elles lisent les sources d'origine de `original_sources/`.
 | Carte           | C                     | C                 | B / Rond                      |
 | Pause           | P                     | P                 | Menu / Options                |
 | Quitter la partie | Échap               | Échap             | aucun bouton (à régler)       |
+| Relancer le niveau | 7                  | 7                 | aucun bouton                  |
 
 Les boutons de la manette (façade, gâchettes, clics des sticks, View / Create) se règlent dans le menu
 **Commandes**, avec les vibrations et la zone morte du stick. L'action « Quitter la partie » (retour au menu, comme
 Échap) peut y être donnée à un bouton, par exemple View / Create : utile sans clavier (RetroPie).
+
+**S'entraîner** : en partie, la touche **7** relance le niveau en cours. Les ennemis repartent toujours du même endroit et
+dans le même sens ; les joueurs reviennent à leur point d'apparition avec les vies, les lettres CRISTAL, le score et les
+bonus permanents qu'ils avaient en entrant dans le niveau. Sans effet en ligne, en Time Attack, en Tubercourse et au
+SoccerFest.
 
 ## Arborescence
 
