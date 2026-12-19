@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  *
  * <p>FFDec ignore l'ActionScript et anime ces clips à l'export : la tête d'Igor change à chaque image.
  * On réécrit l'XML puis on reconstruit un SWF (FFDec -xml2swf) dont l'export donne des images figées.
- * Les clips qui jouent une fois puis s'arrêtent ({@link #PLAY_ONCE}) sont figés sur leur dernière image.
+ * Les clips qui jouent une fois puis s'arrêtent ({@link #PLAY_ONCE}) sont figés sur leur dernière image, ceux qui se
+ * suppriment eux-mêmes (removeMovieClip) sont retirés de leur parent à cette image ({@link #finishedChildren}).
  * Les identifiants de caractères ne changent pas : la mise en page (SwfLayout) reste valable.</p>
  *
  * <p>Usage : FreezeNested &lt;in.xml&gt; &lt;out.xml&gt;</p>
@@ -80,6 +81,68 @@ public final class FreezeNested {
             int removed = hideDepths(Path.of(args[1]), depths);
             System.out.println(removed + " placements d'enfants affichés par script retirés " + depths);
         }
+        Map<Integer, Map<Integer, Set<Integer>>> finished = finishedChildren(layout, frozen.keySet());
+        if (!finished.isEmpty()) {
+            int removed = removeFinished(Path.of(args[1]), finished);
+            System.out.println(removed + " clips imbriqués retirés à la fin de leur animation {clip={image=[profondeurs]}} " + finished);
+        }
+    }
+
+    /**
+     * Clips imbriqués qui se suppriment à la fin de leur animation (stop, removeMovieClip sur une image vide) alors que
+     * leur parent continue : clip → image du parent (1..n) → profondeurs à vider. FFDec ignore le script et les rejoue en
+     * boucle (mort de Tuberculoz : bouffée du début revenue toutes les 13 images, figée sur le tas de cendres).
+     */
+    static Map<Integer, Map<Integer, Set<Integer>>> finishedChildren(SwfLayout layout, Set<Integer> frozen) {
+        Map<Integer, Map<Integer, Set<Integer>>> out = new java.util.TreeMap<>();
+        for (SwfLayout.Sprite s : layout.sprites.values()) {
+            if (frozen.contains(s.id)) continue; // réduit à une image
+            Map<Integer, Integer> start = new java.util.HashMap<>(), shown = new java.util.HashMap<>();
+            for (int f = 0; f < s.frames.size(); f++) {
+                java.util.TreeMap<Integer, SwfLayout.Placed> frame = s.frames.get(f);
+                shown.keySet().retainAll(frame.keySet());
+                for (Map.Entry<Integer, SwfLayout.Placed> d : frame.entrySet()) {
+                    int depth = d.getKey(), id = d.getValue().id;
+                    if (!Integer.valueOf(id).equals(shown.put(depth, id))) start.put(depth, f);
+                    SwfLayout.Sprite child = layout.sprites.get(id);
+                    if (child == null || child.removeFrame <= 1 || frozen.contains(id)) continue;
+                    if (f - start.get(depth) + 1 == child.removeFrame) {
+                        out.computeIfAbsent(s.id, k -> new java.util.TreeMap<>())
+                                .computeIfAbsent(f + 1, k -> new java.util.TreeSet<>()).add(depth);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Ajoute dans l'XML le retrait des profondeurs données, juste avant l'affichage de l'image du parent. */
+    static int removeFinished(Path file, Map<Integer, Map<Integer, Set<Integer>>> finished) throws Exception {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        Map<Integer, Set<Integer>> cur = null;
+        String endSub = null;
+        int frame = 0, removed = 0;
+        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            if (cur == null) {
+                Matcher m = SPRITE.matcher(line);
+                if (m.find() && finished.containsKey(Integer.parseInt(m.group(2)))) {
+                    cur = finished.get(Integer.parseInt(m.group(2)));
+                    endSub = m.group(1) + "  </subTags>";
+                    frame = 0;
+                }
+            } else if (line.equals(endSub)) {
+                cur = null;
+            } else if (line.contains("type=\"ShowFrameTag\"")) {
+                for (int depth : cur.getOrDefault(++frame, Set.of())) {
+                    out.add(line.substring(0, line.indexOf('<')) + "<item type=\"RemoveObject2Tag\" depth=\"" + depth
+                            + "\" forceWriteAsLong=\"false\"/>");
+                    removed++;
+                }
+            }
+            out.add(line);
+        }
+        Files.write(file, out, StandardCharsets.UTF_8);
+        return removed;
     }
 
     /**

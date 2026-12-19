@@ -65,6 +65,12 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - clips imbriqués figés par script (tête `head`, costume `skin`, arme `currentWeapon`) réduits à une image ;
    - clips qui jouent une fois puis s'arrêtent figés sur leur dernière image (`PLAY_ONCE` : Igor dans l'ascenseur de
      fin, sinon FFDec le fait boucler et `SwfLayout` le dessine en couche par-dessus les portes) ;
+   - clips imbriqués qui se suppriment à la fin de leur animation (stop + removeMovieClip) retirés de leur parent à cette
+     image (`finishedChildren`, 0.2.19) : mort de Tuberculoz (clip 2457), dont la bouffée de fumée du début (2422, 13
+     images) revenait en boucle puis restait figée sur le tas de cendres. Original vérifié dans Ruffle : une seule bouffée ;
+   - clips joués une seule fois et dessinés en couche par le jeu (0.2.19) : départ à l'image où l'animation les pose
+     (`Sprites.layerAge` : éclats de l'apparition de Tuberculoz, pirouette d'Igor inactif) ou au début de l'état
+     (`Sprites.stateClock` : grimace de l'abricot), et non à l'apparition de l'entité ; les boucles gardent `animClock` ;
    - textes par défaut des champs vidés (« pouet », « blabla »… : le jeu dessine le vrai texte) ;
    - enfants affichés à la demande retirés (`HIDDEN_CHILDREN` : lettres EXTEND du bandeau, jauge et pointeur de la carte ;
      `HIDDEN_IN_SUBS`, dans les sous-clips « sub » : balle de la fraise, redessinée par `SwfLayout.toggleLayers` comme

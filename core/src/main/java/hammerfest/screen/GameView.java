@@ -786,6 +786,8 @@ public final class GameView implements Disposable {
     private final hammerfest.render.ScarfShader scarf = new hammerfest.render.ScarfShader();
     /** Cycle d'apparition de chaque entité (identifiant) : horloge de ses clips qui jouent tout seuls. */
     private final java.util.Map<Integer, Long> births = new java.util.HashMap<>();
+    /** État affiché de chaque entité et cycle où il a commencé : départ des clips qui ne jouent qu'une fois. */
+    private final java.util.Map<Integer, long[]> states = new java.util.HashMap<>();
     /** Filtre de couleur des entités (setColorHex). */
     private final hammerfest.render.TintShader tint = new hammerfest.render.TintShader();
     /**
@@ -928,6 +930,11 @@ public final class GameView implements Disposable {
             Long born = births.get(f.ids[i]);
             if (born == null) births.put(f.ids[i], born = (long) f.cycle);
             sprites.animClock = Math.max(0, f.cycle - born);
+            long[] state = states.get(f.ids[i]);
+            if (state == null || state[0] != f.anims[i]) {
+                states.put(f.ids[i], state = new long[]{f.anims[i], state == null ? born : (long) f.cycle});
+            }
+            sprites.stateClock = Math.max(0, f.cycle - state[1]);
             if (shader == null && f.tints != null && f.tints[i] != 0) shader = tint.forTint(batch, f.tints[i]); // posé par forTint
             if (f.glows != null && f.glows[i] != 0) drawGlow(f, i, link, x, shader);
             batch.setColor(1, 1, 1, f.alphas[i]);
@@ -949,11 +956,13 @@ public final class GameView implements Disposable {
             batch.setColor(Color.WHITE);
             if (i == endPlayers - 1 && f.playerEntities > 0) drawShields(f); // bulles juste au-dessus des joueurs
         }
+        sprites.stateClock = -1;
         sprites.animClock = f.cycle;
         if (births.size() > 512) { // oubli des entités disparues
             java.util.Set<Integer> alive = new java.util.HashSet<>();
             for (int id : f.ids) alive.add(id);
             births.keySet().retainAll(alive);
+            states.keySet().retainAll(alive);
         }
         if (f.bombEntities >= f.ids.length) drawIceAndNinja(f);
     }
@@ -961,6 +970,7 @@ public final class GameView implements Disposable {
     /** Blocs de glace et icônes ninja (Bad.freeze / Bad.mt, DP_BADS) : par-dessus les ennemis, sous les bombes. */
     private void drawIceAndNinja(RenderFrame f) {
         sprites.animClock = f.cycle;
+        sprites.stateClock = -1;
         for (int i = 0; f.ice != null && i + 3 < f.ice.length; i += 4) {
             batch.setColor(1, 1, 1, 0.85f);
             sprites.draw(batch, "hammer_bad_ice", -1, 1, LevelRenderer.X_OFFSET + f.ice[i], f.ice[i + 1],

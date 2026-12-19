@@ -3,7 +3,8 @@
 #
 # Usage, depuis la racine du projet (après ./gradlew tools:freezeNested) :
 #   ./export-frozen.sh anims                       -> toutes les images de anims
-#   ./export-frozen.sh anims 1755 1758 1792        -> seulement ces sprites (ici : la fraise), bien plus rapide
+#   ./export-frozen.sh anims 1755 1758 1792        -> seulement ces sprites (ici : la fraise), à 100 et 200 %,
+#                                                     bien plus rapide
 #   ./export-frozen.sh ending
 # Puis : ./gradlew tools:packSprites   (ou -Plibs=<lib> pour n'assembler que cette bibliothèque)
 # Pour gfx, utiliser ./export-gfx.sh (qui exporte aussi les polices).
@@ -38,17 +39,23 @@ if [ $# -eq 0 ]; then
   fi
 else
   IDS=$(IFS=,; echo "$*")
-  TMP="$OUT/$LIB-partiel"
-  echo "=== export des sprites $IDS -> $OUT/$LIB ==="
-  rm -rf "$TMP"
-  $FFDEC -selectid "$IDS" -format sprite:png -export sprite "$TMP" "$SWF" > /dev/null
-  # remplace les dossiers de ces sprites dans l'export complet (anciennes images supprimées)
-  for d in "$TMP"/DefineSprite_*; do
-    [ -d "$d" ] || continue
-    rm -rf "$OUT/$LIB/$(basename "$d")"
-    cp -r "$d" "$OUT/$LIB/"
-    echo "  $(basename "$d") : $(ls "$d" | wc -l) images"
-  done
-  rm -rf "$TMP"
+  # réexporte ces sprites dans le dossier $1 (options FFDec : $2…), à la place des anciens (leurs images sont supprimées)
+  partiel() {
+    local dest="$1" tmp="$1-partiel"
+    shift
+    echo "=== export des sprites $IDS -> $dest ==="
+    rm -rf "$tmp"
+    $FFDEC "$@" -selectid "$IDS" -format sprite:png -export sprite "$tmp" "$SWF" > /dev/null
+    for d in "$tmp"/DefineSprite_*; do
+      [ -d "$d" ] || continue
+      rm -rf "$dest/$(basename "$d")"
+      cp -r "$d" "$dest/"
+      echo "  $(basename "$d") : $(ls "$d" | wc -l) images"
+    done
+    rm -rf "$tmp"
+  }
+  partiel "$OUT/$LIB"
+  # images à 200 % d'anims, prises par packSprites quand elles existent (export-x2.sh)
+  if [ "$LIB" = anims ] && [ -d "$OUT/anims-x2" ]; then partiel "$OUT/anims-x2" -zoom 2; fi
 fi
 echo "Terminé : lancer ./gradlew tools:packSprites -Plibs=$LIB"

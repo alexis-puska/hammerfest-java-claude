@@ -372,9 +372,32 @@ public class Sprites implements Disposable, FrameSource {
         return Math.max(1, c.loopLength > 0 ? Math.min(c.loopLength, c.frames) : c.frames);
     }
 
-    /** Image d'un clip qui joue tout seul depuis {@link #animClock} : en boucle, ou figé sur son premier stop(). */
+    /**
+     * Image d'un clip qui joue tout seul : en boucle depuis {@link #animClock}, ou une fois depuis {@link #stateClock}
+     * puis figé sur son premier stop().
+     */
     int loopFrame(SpriteLibrary.Clip c) {
-        return clipFrame(c, hammerfest.sim.Const.clipAge(animClock)); // 40 images/s, comme le SWF d'origine
+        long clock = stateClock >= 0 && c != null && c.stopFrame > 1 ? stateClock : animClock;
+        return clipFrame(c, hammerfest.sim.Const.clipAge(clock)); // 40 images/s, comme le SWF d'origine
+    }
+
+    /**
+     * Âge (images Flash) d'une couche qui joue une seule fois, posée en cours d'animation : elle commence à l'image où
+     * le parent la pose (éclats de l'apparition de Tuberculoz, pirouette d'Igor inactif), pas à l'apparition de
+     * l'entité. -1 = suivre l'horloge : couche en boucle, image fixe, ou couche encore là à la dernière image, qui reste
+     * affichée pendant que la couche continue.
+     */
+    static int layerAge(SpriteLibrary.Clip image, int frameIndex, SpriteLibrary.Placement p, SpriteLibrary.Clip layer) {
+        if (layer.stopFrame <= 1 || image.frames <= 1 || hasLayer(image, image.frames - 1, p.id)) return -1;
+        int start = frameIndex;
+        while (start > 0 && hasLayer(image, start - 1, p.id)) start--;
+        return frameIndex - start;
+    }
+
+    private static boolean hasLayer(SpriteLibrary.Clip image, int frameIndex, int id) {
+        java.util.List<SpriteLibrary.Placement> l = frameIndex < image.layers.size() ? image.layers.get(frameIndex) : null;
+        if (l != null) for (SpriteLibrary.Placement p : l) if (p.id == id) return true;
+        return false;
     }
 
     /** Image d'un clip joué depuis {@code age} cycles : figé sur son premier stop(), ou en boucle (reprise à loopStart). */
@@ -404,6 +427,12 @@ public class Sprites implements Disposable, FrameSource {
     /** Horloge (cycles de jeu) des clips qui jouent en boucle tout seuls ({@link SpriteLibrary.Placement#loop}). */
     public long animClock;
 
+    /**
+     * Âge (cycles de jeu) de l'état affiché de l'entité : départ des clips qui ne jouent qu'une fois (grimace de
+     * l'abricot qui réfléchit), recréés par Flash à chaque changement d'état ; -1 = {@link #animClock}.
+     */
+    public long stateClock = -1;
+
     /** Couches affichées à la demande que l'entité dessinée montre ({@link SpriteLibrary.Placement#part}). */
     public final java.util.Set<String> visibleParts = new java.util.HashSet<>();
 
@@ -432,6 +461,7 @@ public class Sprites implements Disposable, FrameSource {
         // Effet joué image par image (animId < 0) dont le dessin est porté par l'enfant « sub » (flèche d'entrée
         // hammer_fx_enter) : les images du parent ne sont pas assemblées, on dessine le sous-clip placé à cette image
         boolean playedSub = false;
+        boolean timeline = false; // image qui avance avec l'animation de l'entité (et non état figé)
         if (animId < 0 && !clip.subs.isEmpty() && subFrame >= 1 && subFrame <= clip.subs.size()
                 && region(lib, symbolId, Math.min(subFrame, clip.frames) - 1) == null) {
             p = clip.subs.get(subFrame - 1);
@@ -450,6 +480,7 @@ public class Sprites implements Disposable, FrameSource {
             imageId = p.id;
             image = l.clips.get(p.id);
             frame = p.loop ? loopFrame(image) : playedSub ? 1 : subFrame;
+            timeline = !p.loop && !playedSub;
             a = p.a; b = p.b; c = p.c; d = p.d; tx = p.tx; ty = p.ty;
             if (subT != null) {
                 double r = Math.toRadians(subT[off + 4]);
@@ -487,6 +518,7 @@ public class Sprites implements Disposable, FrameSource {
             imageId = inner.id;
             image = in;
             frame = loopFrame(in);
+            timeline = false;
         }
         if (!Float.isNaN(innerRotation) && inner != null && !inner.loop && l.clips.containsKey(inner.id)) {
             // sous-clip tourné sur lui-même, dessiné d'abord (il est sous les autres couches de l'image)
@@ -504,29 +536,34 @@ public class Sprites implements Disposable, FrameSource {
         }
         int li = Math.min(Math.max(frame, 1), image.frames) - 1;
         java.util.List<SpriteLibrary.Placement> layers = image.layers != null && li < image.layers.size() ? image.layers.get(li) : null;
-        if (layers != null) drawLayers(batch, lib, l, layers, true, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+        if (layers != null) drawLayers(batch, lib, l, layers, timeline ? image : null, li, true, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
         TextureAtlas.AtlasRegion region = region(lib, imageId, li);
         if (region == null) {
             // image vidée à l'assemblage (Clip.blankFrames) : seules ses couches teintées la dessinent (rayons d'arme)
             if (layers == null) return false;
-            drawLayers(batch, lib, l, layers, false, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+            drawLayers(batch, lib, l, layers, timeline ? image : null, li, false, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
             return true;
         }
         emit(batch, region, image, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
-        if (layers != null) drawLayers(batch, lib, l, layers, false, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
+        if (layers != null) drawLayers(batch, lib, l, layers, timeline ? image : null, li, false, a, b, c, d, tx, ty, x, y, scaleX, scaleY, rotationDeg, worldHeight);
         return true;
     }
 
-    /** Couches animées d'une image figée (dessous ou dessus), chacune à son image (horloge de l'entité). */
+    /**
+     * Couches animées d'une image (dessous ou dessus), chacune à son image : horloge de l'entité, ou position dans
+     * l'animation {@code timeline} à l'image {@code li} (null : état figé).
+     */
     private void drawLayers(SpriteBatch batch, String lib, SpriteLibrary l, java.util.List<SpriteLibrary.Placement> layers,
-                            boolean under, float a, float b, float c, float d, float tx, float ty,
+                            SpriteLibrary.Clip timeline, int li, boolean under, float a, float b, float c, float d, float tx, float ty,
                             float x, float y, float scaleX, float scaleY, float rotationDeg, float worldHeight) {
         for (SpriteLibrary.Placement p : layers) {
             if (p.under != under) continue;
             if (p.part != null && !visibleParts.contains(p.part)) continue; // affichée à la demande seulement
             SpriteLibrary.Clip lc = l.clips.get(p.id);
             if (lc == null) continue;
-            TextureAtlas.AtlasRegion r = region(lib, p.id, Math.min(Math.max(loopFrame(lc), 1), lc.frames) - 1);
+            int age = timeline == null ? -1 : layerAge(timeline, li, p, lc);
+            int shown = age < 0 ? loopFrame(lc) : clipFrame(lc, age);
+            TextureAtlas.AtlasRegion r = region(lib, p.id, Math.min(Math.max(shown, 1), lc.frames) - 1);
             if (r == null) continue;
             com.badlogic.gdx.graphics.glutils.ShaderProgram before = null;
             com.badlogic.gdx.graphics.Color color = null;

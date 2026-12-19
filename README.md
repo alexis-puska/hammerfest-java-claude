@@ -264,7 +264,8 @@ done
 ```
 
 Écrit `build/swf-export/<lib>-frozen.xml` : clips imbriqués pilotés par script (tête d'Igor, arme…) réduits à une
-image, textes par défaut des champs vidés, éléments affichés à la demande retirés.
+image, textes par défaut des champs vidés, éléments affichés à la demande retirés, clips qui se suppriment à la fin de
+leur animation retirés à cette image.
 
 ### 4. Images des sprites
 
@@ -275,7 +276,7 @@ image, textes par défaut des champs vidés, éléments affichés à la demande 
 ```
 
 Après une modification de `FreezeNested` qui ne touche que quelques sprites, inutile de tout réexporter :
-`./export-frozen.sh anims 1755 1758 1792` (identifiants des sprites, ici la fraise) ne remplace que ceux-là, puis
+`./export-frozen.sh anims 1755 1758 1792` (identifiants des sprites, ici la fraise) ne remplace que ceux-là (à 100 et 200 %), puis
 `./gradlew tools:packSprites -Plibs=anims`.
 
 ### 4 bis. Sprites en haute résolution
