@@ -13,13 +13,14 @@ public class ControlSettings {
 
     /**
      * Actions affectables aux boutons (valeurs enregistrées dans save.json : une nouvelle action prend la valeur
-     * suivante, sans renuméroter). QUIT : quitter la partie et revenir au menu, comme Échap.
+     * suivante, sans renuméroter). QUIT : quitter la partie et revenir au menu, comme Échap. RESTART : relancer le niveau en
+     * cours, comme la touche 7 (en local seulement).
      */
-    public static final int JUMP = 0, BOMB = 1, BOMB_UP = 2, MAP = 3, PAUSE = 4, NONE = 5, QUIT = 6;
+    public static final int JUMP = 0, BOMB = 1, BOMB_UP = 2, MAP = 3, PAUSE = 4, NONE = 5, QUIT = 6, RESTART = 7;
     public static final String[] ACTION_NAMES = {"Sauter", "Bombe", "Bombe en haut", "Carte", "Pause", "Aucune",
-            "Quitter la partie"};
+            "Quitter la partie", "Relancer le niveau"};
     /** Ordre des actions dans la liste de l'écran Commandes : « Aucune » en dernier. */
-    public static final int[] MENU_ORDER = {JUMP, BOMB, BOMB_UP, MAP, PAUSE, QUIT, NONE};
+    public static final int[] MENU_ORDER = {JUMP, BOMB, BOMB_UP, MAP, PAUSE, RESTART, QUIT, NONE};
 
     /**
      * Boutons réglables, par position (la même sur Xbox et PlayStation) : les 4 de droite, gâchettes hautes (LB/RB,

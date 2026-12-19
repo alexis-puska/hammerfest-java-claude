@@ -10,7 +10,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - Au lancement : menus (Jouer + options, Frigo, Quêtes, Intro, Statistiques), jamais directement en partie.
 - Sauvegarde locale dans `save.json` (frigo, quêtes, familles débloquées, stats).
 - Simulation dans `core` sans dépendance libGDX, entrées via `InputFrame` (prépare le multi).
-- Contrôles : clavier et manette de jeu (`gdx-controllers`, classe `hammerfest.input.Gamepads`), convertis tous deux en `InputFrame`. Écran Commandes (menu principal) : manette d'Igor / de Sandy, action des 11 boutons réglables (façade, gâchettes, clics des sticks, View ; dont « Quitter la partie »), vibrations, zone morte (`save.ControlSettings` dans `save.json`).
+- Contrôles : clavier et manette de jeu (`gdx-controllers`, classe `hammerfest.input.Gamepads`), convertis tous deux en `InputFrame`. Écran Commandes (menu principal) : manette d'Igor / de Sandy, action des 11 boutons réglables (façade, gâchettes, clics des sticks, View ; dont « Relancer le niveau » et « Quitter la partie »), vibrations, zone morte (`save.ControlSettings` dans `save.json`).
 - Multi (phase ultérieure) : hôte autoritaire, KryoNet, ouverture de port UPnP (weupnp).
 - Nom de joueur saisi depuis le menu principal (Profil, stocké dans `save.json` avec un `playerId`), obligatoire pour le multi : affiché dans l'annonce des parties, envoyé à l'hôte qui accepte/refuse la connexion, et nom de l'hôte affiché au joueur qui rejoint.
 
@@ -32,7 +32,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - Textes du portage : `Tr.t("texte français")` (`hammerfest.ui.Tr`), traductions en/es dans `assets/data/lang/ui.json` (vérifié par `TrTest`).
 
 ## Entraînement
-- Touche **7** en partie (en local, hors Time Attack, Tubercourse et SoccerFest) : relance le niveau en cours (`Game.restartLevel`, `GameScreen`) ; ennemis, objets et script au départ, joueurs à leur point d'apparition avec les vies, lettres CRISTAL, score et bonus permanents de l'entrée du niveau ; même hasard (sens de départ des ennemis, objets).
+- Touche **7** en partie, ou bouton de manette réglé sur « Relancer le niveau » (en local, hors Time Attack, Tubercourse et SoccerFest) : relance le niveau en cours (`Game.restartLevel`, `GameScreen`) ; ennemis, objets et script au départ, joueurs à leur point d'apparition avec les vies, lettres CRISTAL, score et bonus permanents de l'entrée du niveau ; même hasard (sens de départ des ennemis, objets).
 
 ## Contournements temporaires (à supprimer en fin de portage)
 - Touche **1** en partie : saut au niveau suivant (`Game.debugSkipLevel`, `GameScreen`), pour les tests manuels.

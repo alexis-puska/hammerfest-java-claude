@@ -72,9 +72,12 @@ class ControlSettingsTest {
     @Test
     void quitActionIsKeptAndListedOnce() {
         ControlSettings s = new ControlSettings();
+        s.setButton(0, ControlSettings.L3, ControlSettings.RESTART);
         s.setButton(0, ControlSettings.SELECT, ControlSettings.QUIT);
         s.sanitize();
         assertEquals(ControlSettings.QUIT, s.faces[0][ControlSettings.SELECT], "Quitter la partie gardé au rechargement");
+        assertEquals(ControlSettings.RESTART, s.faces[0][ControlSettings.L3], "Relancer le niveau aussi");
+        assertTrue(new ControlSettings().missing(0, ControlSettings.RESTART), "aucun bouton par défaut");
         assertEquals(ControlSettings.NONE, ControlSettings.defaultButtons()[ControlSettings.SELECT], "aucun bouton par défaut");
         int[] seen = new int[ControlSettings.ACTION_NAMES.length];
         for (int a : ControlSettings.MENU_ORDER) seen[a]++;

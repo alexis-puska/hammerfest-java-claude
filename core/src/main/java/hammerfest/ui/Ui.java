@@ -88,6 +88,11 @@ public final class Ui implements Disposable {
         small.font = font;
         skin.add("small", small);
 
+        // choix actuel d'une liste de menu déroulant : même petite police que les autres lignes
+        TextButton.TextButtonStyle smallFocused = new TextButton.TextButtonStyle(focused);
+        smallFocused.font = font;
+        skin.add("small-focused", smallFocused);
+
         TextField.TextFieldStyle field = new TextField.TextFieldStyle();
         field.font = mid;
         field.fontColor = TEXT;

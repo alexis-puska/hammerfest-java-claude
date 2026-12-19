@@ -30,7 +30,8 @@ import java.util.function.IntConsumer;
  * Écran Commandes : onglet Clavier (touches, pour mémoire) et onglet Manette. Manette : affectation d'une manette à
  * Igor et à Sandy (menus déroulants ; toucher l'un d'eux affiche le réglage de ce personnage), dessin de la manette
  * branchée (Xbox ou PlayStation) entouré d'un menu déroulant par bouton réglable (4 boutons de droite, gâchettes
- * hautes et basses, clics des sticks, View / Create : Sauter, Bombe, Bombe en haut, Carte, Pause ou Aucune),
+ * hautes et basses, clics des sticks, View / Create : Sauter, Bombe, Bombe en haut, Carte, Pause, Relancer le
+ * niveau, Quitter la partie ou Aucune),
  * vibrations et zone morte du stick. Réglages enregistrés dans save.json.
  */
 public class ControlsScreen extends MenuScreen {
@@ -132,6 +133,7 @@ public class ControlsScreen extends MenuScreen {
                 {Tr.t("Pause"), "P", "P"},
                 {Tr.t("Carte"), "C", "C"},
                 {Tr.t("Déguisement (solo)"), "D", ""},
+                {Tr.t("Relancer le niveau"), "7", "7"},
                 {Tr.t("Quitter la partie"), Tr.t("Échap"), Tr.t("Échap")},
         };
         Table t = new Table();
@@ -314,6 +316,9 @@ public class ControlsScreen extends MenuScreen {
         b.getLabel().setAlignment(Align.left);
         b.getLabel().setEllipsis(true);
         b.getLabelCell().growX().minWidth(0).padLeft(6);
+        // action un peu trop longue (« Relancer le niveau ») : réduite pour tenir en entier ; au-delà, coupée par « … »
+        float room = width - 6 - 4 - 10 - 7, need = new com.badlogic.gdx.graphics.g2d.GlyphLayout(b.getStyle().font, text).width;
+        if (need > room) b.getLabel().setFontScale(Math.max(0.8f, room / need * 0.99f));
         Image arrow = new Image(arrowTexture()); // ▼ absent de Verdana : triangle dessiné
         arrow.setColor(Color.LIGHT_GRAY);
         b.add(arrow).size(10, 6).padRight(7).padLeft(4);
@@ -357,7 +362,7 @@ public class ControlsScreen extends MenuScreen {
         TextButton current = null;
         for (int i = 0; i < options.size(); i++) {
             final int choice = i;
-            TextButton o = button(options.get(i), i == selected ? "focused" : "small", () -> {
+            TextButton o = button(options.get(i), i == selected ? "small-focused" : "small", () -> {
                 closePopup();
                 onPick.accept(choice);
             });

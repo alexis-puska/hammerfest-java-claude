@@ -261,7 +261,7 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   déroulant (échange si l'autre l'avait, « aucune » = clavier) ; toucher l'un des deux affiche son réglage ; dessin
   de la manette (Xbox / DualSense, `tools/ui/pad-images.sh`) entouré d'un menu déroulant par bouton réglable (11 :
   4 de droite, gâchettes hautes et basses, clics des sticks, View/Create ; Sauter, Bombe, Bombe en haut, Carte, Pause,
-  Quitter la partie (0.2.18, comme Échap : `GameScreen.finish`, en ligne `OnlineClientScreen.leave` ; aucun bouton par
+  Relancer le niveau (0.2.22, comme la touche 7, aucun bouton par défaut, valeur 7), Quitter la partie (0.2.18, comme Échap : `GameScreen.finish`, en ligne `OnlineClientScreen.leave` ; aucun bouton par
   défaut, valeur 6 dans save.json, après Aucune = 5) ou Aucune ; plusieurs boutons peuvent avoir la même action, avertissement si saut ou bombe n'a aucun bouton), icône
   qui s'allume et nom du bouton à l'appui ; vibrations (activation, intensité : explosion proche, vie perdue, boss
   touché, `screen/Rumble`) et zone morte du stick. Les anciens réglages à 4 boutons sont complétés au chargement.
@@ -309,7 +309,7 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   `Entity.glow`, `RenderFrame.glows` : silhouette teintée décalée d'1 px dans 4 directions, `GameView.drawGlow`) ; nuages du talisman scorpide ; points gagnés (clip popScore : couleur
   et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
   maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
-- **Entraînement** (0.2.21, absent de l'original) : touche 7, relance le niveau en cours (`Game.restartLevel`). État
+- **Entraînement** (0.2.21, absent de l'original) : touche 7 (ou bouton de manette réglable, 0.2.22), relance le niveau en cours (`Game.restartLevel`). État
   retenu au début de chaque niveau (`Game.saveLevelStart`, `Player.saveLevelStart`) : vies, lettres CRISTAL, score,
   bonus permanents, objets ramassés, tirage des objets. Le hasard reprend comme à l'entrée (`SimRandom`) : mêmes sens
   de départ des ennemis, mêmes objets. En local seulement, hors Time Attack, Tubercourse et SoccerFest.
@@ -347,8 +347,8 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 
 ## Restes à faire
 
-- **À tester** : écran Commandes et navigation dans les menus avec de vraies manettes Xbox et DualSense
-  (gâchettes LT/RT, L2/R2 comprises), vibrations comprises. Validés le 09/12 : jeu en ligne avec des joueurs
+- **À tester** : écran Commandes et navigation dans les menus avec une vraie manette Xbox
+  (gâchettes LT/RT et vibrations comprises). DualSense validée (0.2.18). Validés le 09/12 : jeu en ligne avec des joueurs
   distants, variantes « sans arme » et têtes de SoccerFest, navigation des menus au clavier. Validé le 16/12 : ping affiché en ligne.
 - **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre), 6 (bouclier de 2 minutes) et 4
   (ordre d'élimination du niveau parfait) des tests manuels.

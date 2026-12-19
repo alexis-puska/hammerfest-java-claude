@@ -175,7 +175,7 @@ public class GameScreen extends ScreenAdapter {
                 }
                 // Entraînement : 7 = relance le niveau en cours (en local seulement)
                 if (keycode == Input.Keys.NUM_7 || keycode == Input.Keys.NUMPAD_7) {
-                    if (!finished && !view.paused && host == null && game.restartLevel()) view.restartLevel();
+                    restartLevel();
                     return true;
                 }
                 // TEMPORAIRE (tests manuels) : 4 = affiche / masque l'ordre d'élimination du niveau parfait. À retirer.
@@ -186,6 +186,11 @@ public class GameScreen extends ScreenAdapter {
                 return false;
             }
         });
+    }
+
+    /** Touche 7 ou bouton « Relancer le niveau » : sans effet en pause et en ligne. */
+    private void restartLevel() {
+        if (!finished && !view.paused && host == null && game.restartLevel()) view.restartLevel();
     }
 
     private final Rumble rumble = new Rumble();
@@ -315,6 +320,7 @@ public class GameScreen extends ScreenAdapter {
         pollNetwork();
         if (gamepads.consumePause() && !finished) togglePause();
         if (gamepads.consumeMap() && !finished && view.hasMap()) toggleMap();
+        if (gamepads.consumeRestart()) restartLevel(); // bouton réglé sur « Relancer le niveau » : comme la touche 7
         if (gamepads.consumeQuit() && !finished) finish(); // bouton réglé sur « Quitter la partie » : comme Échap
         if (!view.paused && !finished) {
             accumulator += Math.min(delta, 0.25f);
