@@ -347,7 +347,7 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
 
 ## Restes à faire
 
-FAi- **À tester** : écran Commandes et navigation dans les menus avec de vraies manettes Xbox et DualSense
+- **À tester** : écran Commandes et navigation dans les menus avec de vraies manettes Xbox et DualSense
   (gâchettes LT/RT, L2/R2 comprises), vibrations comprises. Validés le 09/12 : jeu en ligne avec des joueurs
   distants, variantes « sans arme » et têtes de SoccerFest, navigation des menus au clavier. Validé le 16/12 : ping affiché en ligne.
 - **Fin de portage** : retirer les touches 1 (saut de niveau), 2 (vie en plus), 3 (lettre CRISTAL au hasard), 5 (lettre CRISTAL dans l'ordre), 6 (bouclier de 2 minutes) et 4
@@ -365,8 +365,10 @@ FAi- **À tester** : écran Commandes et navigation dans les menus avec de vraie
   chargeur ANGLE ni ses bibliothèques. Vérifié sous Docker (ARM 64 et 32 émulés, Debian bookworm, Xvfb + Mesa
   llvmpipe OpenGL ES 3.2) : paquets construits sous Linux, Java ARM, mauvais paquet détecté, partie lancée en
   fenêtre et plein écran, ETC2 gardé compressé. Ligne `[Textures] pages d'atlas ETC2` du journal : compressées par la carte
-  ou décompressées par le processeur. **À tester par des testeurs RetroPie** : démarrage d'X, OpenGL ES 3 et ETC2
-  sur la carte, fluidité, mémoire (Pi 4 1 Go juste, 2 Go conseillé : pages ETC2 anims + gfx ≈ 210 Mo, ending
+  ou décompressées par le processeur. **Validé sur un vrai Raspberry Pi 5, 2 Go (vidéo du 17/12, version 0.2.16)** :
+  menus, niveaux 0 à 2 et défilement fluides, images complètes, plein écran. **Reste à tester** : version 0.2.17 ou
+  plus (bureau déjà lancé), boss, séquence CRISTAL et fin du jeu, partie longue (mémoire, ligne `[Textures]` du
+  journal), images par seconde (touche F), Pi 4, démarrage d'X depuis la console, RetroPie. Mémoire (Pi 4 1 Go juste, 2 Go conseillé : pages ETC2 anims + gfx ≈ 210 Mo, ending
   ≈ 70 Mo, plus Java). Ensuite : fonds et dalles HD non compressés à réduire si la mémoire manque.
 - **Entrée RetroPie (0.2.18)** : `install-retropie.sh` du paquet (`lwjgl3/raspberrypi/`), lancé par l'utilisateur pi
   sans sudo : `~/RetroPie/roms/ports/Hammerfest.sh` qui passe par `runcommand` (`/opt/retropie/configs/ports/
