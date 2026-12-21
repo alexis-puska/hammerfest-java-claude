@@ -34,7 +34,7 @@ public class OnlineClientScreen extends ScreenAdapter {
     private final GameView view;
     private final hammerfest.input.Gamepads gamepads = new hammerfest.input.Gamepads();
     private RenderFrame previous, current;
-    /** Identifiant de Sandy dans la partie et son dernier score connu (gardé quand elle n'a plus de vie). */
+    /** Identifiant du personnage du client dans la partie et son dernier score connu (gardé sans vie). */
     private int myUid = -1;
     private long lastScore;
     private float sinceCurrent, interval = 1f / 16;
@@ -44,12 +44,13 @@ public class OnlineClientScreen extends ScreenAdapter {
     private int tick;
     private final String modeId;
     private final Rumble rumble = new Rumble();
-    /** Prédiction locale du personnage du client (pid 1) ; écart de correction résorbé en douceur à l'écran. */
+    /** Prédiction locale du personnage du client ; écart de correction résorbé en douceur à l'écran. */
     private final hammerfest.sim.MovePredictor predictor;
     private int[] lastGrid;
     private float errX, errY;
     private boolean predicted;
-    private static final int PID = 1;
+    /** Numéro de joueur donné par l'hôte : 1 Sandy, 2 Igorette, 3 Sandette. */
+    private final int PID;
     private static final java.util.Set<Integer> MOVE_ANIMS = java.util.Set.of(0, 1, 2, 3, 4, 8);
 
     public OnlineClientScreen(HammerfestGame app, ClientSession client, Net.StartGame start) {
@@ -59,6 +60,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         view.onlineWith = client.hostName();
         view.ping = client::ping;
         this.modeId = start.modeId;
+        this.PID = Math.max(1, start.clientPid);
         predictor = new hammerfest.sim.MovePredictor(view.sprites());
     }
 
@@ -130,7 +132,7 @@ public class OnlineClientScreen extends ScreenAdapter {
             for (int key : GameScreen.KEYS) if (Gdx.input.isKeyPressed(key)) bits |= GameScreen.bitFor(0, key);
             bits |= gamepads.bits(0, 1);
             Net.InputMsg in = new Net.InputMsg();
-            in.pid = 1;
+            in.pid = PID;
             in.tick = tick++;
             in.bits = bits;
             client.send(in);
@@ -156,7 +158,7 @@ public class OnlineClientScreen extends ScreenAdapter {
     }
 
     /**
-     * Score de Sandy suivi par son identifiant : un joueur sans vie disparaît des tableaux de l'instantané (indices
+     * Score du personnage du client suivi par son identifiant : un joueur sans vie disparaît des tableaux de l'instantané (indices
      * décalés, score perdu en fin de partie).
      */
     private void trackScore(RenderFrame f) {
@@ -174,7 +176,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         current = f;
         trackScore(f);
         predict(f);
-        rumble.update(f, gamepads, new int[]{PID}, 1); // toutes les manettes du poste jouent Sandy
+        rumble.update(f, gamepads, new int[]{PID}, 1); // toutes les manettes du poste jouent ce personnage
         sinceCurrent = 0;
         // effets et particules : avancés au fil du temps (render) et non de 2 cycles d'un coup à la réception
         view.advance(f, 0);

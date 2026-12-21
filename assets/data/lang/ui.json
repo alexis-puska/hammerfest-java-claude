@@ -88,8 +88,6 @@
   "Jouer": {"en": "Play", "es": "Jugar"},
   "Joueur": {"en": "Player", "es": "Jugador"},
   "Joueur 1 : ": {"en": "Player 1: ", "es": "Jugador 1: "},
-  "Joueur 2 : ": {"en": "Player 2: ", "es": "Jugador 2: "},
-  "Joueur 2 : en attente d'un joueur…": {"en": "Player 2: waiting for a player…", "es": "Jugador 2: esperando a un jugador…"},
   "Joueur : ": {"en": "Player: ", "es": "Jugador: "},
   "L'autre joueur": {"en": "The other player", "es": "El otro jugador"},
   "L'hôte": {"en": "The host", "es": "El anfitrión"},
@@ -136,6 +134,7 @@
   "Partage de vies": {"en": "Life sharing", "es": "Vidas compartidas"},
   "Partie annoncée sur le réseau local. Les autres joueurs la voient dans « Rejoindre une partie ».": {"en": "Game announced on the local network. Other players see it in \"Join a game\".", "es": "Partida anunciada en la red local. Los demás jugadores la ven en «Unirse a una partida»."},
   "Partie complète": {"en": "Game full", "es": "Partida completa"},
+  "Partie déjà lancée": {"en": "Game already started", "es": "Partida ya iniciada"},
   "Partie de ": {"en": "Game of ", "es": "Partida de "},
   "Partie multi": {"en": "Multiplayer", "es": "Multijugador"},
   "Parties jouées": {"en": "Games played", "es": "Partidas jugadas"},
@@ -236,5 +235,8 @@
   "Objets du réfrigérateur": {"en": "Fridge items", "es": "Objetos de la nevera"},
   "Quêtes complétées": {"en": "Completed quests", "es": "Misiones completadas"},
   "Quêtes en cours": {"en": "Quests in progress", "es": "Misiones en curso"},
-  " objets sur ": {"en": " items out of ", "es": " objetos de "}
+  " objets sur ": {"en": " items out of ", "es": " objetos de "},
+  "2 joueurs seulement": {"en": "2 players only", "es": "solo 2 jugadores"},
+  "Joueur ": {"en": "Player ", "es": "Jugador "},
+  "en attente d'un joueur…": {"en": "waiting for a player…", "es": "esperando a un jugador…"}
 }

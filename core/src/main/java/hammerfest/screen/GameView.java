@@ -43,6 +43,24 @@ public final class GameView implements Disposable {
      * l'échelle de la fenêtre (×2 au lancement : résolution exacte des atlas ; Options : fenêtre ×1 / ×2).
      */
     final FitViewport viewport = new FitViewport(LevelRenderer.DOC_WIDTH, LevelRenderer.DOC_HEIGHT + BAND_HEIGHT);
+    /** Hauteur de la barre de score à deux joueurs (image 2 du clip hammer_interf_game : 21,5 px au-dessus du bas). */
+    static final int SCORE_BAR = 22;
+    /**
+     * Barres de score : 1 (celle d'origine, Igor et Sandy), 2 à partir de 3 joueurs (coop en ligne) : Igorette et
+     * Sandette dans une seconde barre, à la place du second bandeau (noms, ping), sans réduire la vue du jeu.
+     */
+    private int scoreBars = 1;
+
+    /** Hauteur sous le document : le second bandeau, ou la seconde barre de score qui le remplace. */
+    private int belowDoc() {
+        return BAND_HEIGHT;
+    }
+
+    /** Une seconde barre de score dès 3 joueurs (à la place du second bandeau). */
+    private void fitScoreBars(RenderFrame f) {
+        int np = f.names == null ? 0 : f.names.length;
+        scoreBars = np > 2 && !f.soccer && !f.timeAttack ? 2 : 1;
+    }
     private LevelRenderer levelRenderer = new LevelRenderer();
     /**
      * Niveau quitté pendant le défilement (ViewManager.cloneView : vue clonée « fake » qui monte) ; échangé avec
@@ -216,8 +234,11 @@ public final class GameView implements Disposable {
                 String[] p = name.substring(10).split("\\|");
                 int np = f.names == null ? 1 : f.names.length;
                 if (!f.timeAttack) {
-                    float[] box = sprites.partBox("hammer_interf_game", "letter" + p[0] + "_" + p[1] + (np > 1 ? "#2" : ""));
-                    if (box != null) hudFx.attach("hammer_fx_letter_pop", box[0] + box[2] * 0.5f, LevelRenderer.DOC_HEIGHT + box[1]);
+                    // joueurs 3 et 4 : mêmes places que 1 et 2, dans la seconde barre (plus bas)
+                    int pid = Integer.parseInt(p[0]);
+                    float[] box = sprites.partBox("hammer_interf_game", "letter" + (pid % 2) + "_" + p[1] + (np > 1 ? "#2" : ""));
+                    if (box != null) hudFx.attach("hammer_fx_letter_pop", box[0] + box[2] * 0.5f,
+                            LevelRenderer.DOC_HEIGHT + (pid / 2) * SCORE_BAR + box[1]);
                 }
             } else if (name.startsWith("perfect:")) {
                 perfects.add(new PerfectPop(ex, ey, name.substring(8)));
@@ -597,6 +618,7 @@ public final class GameView implements Disposable {
         sprites.syncLoad = firstFrame;
         firstFrame = false;
         sprites.animClock = f.cycle;
+        fitScoreBars(f);
         viewport.apply();
         float shakeX = 0, shakeY = 0;
         // GameMode.main : le tremblement avance avec la partie (figé en pause et sur la carte) ; désactivable (Options)
@@ -774,10 +796,11 @@ public final class GameView implements Disposable {
             "head2", "head3", "head4", "head5", "head6", "igor-chourou", "sandy-chourou",
             "head2-chourou", "head3-chourou", "head4-chourou", "head5-chourou", "head6-chourou",
             "igor-lock", "sandy-lock", "head2-lock", "head3-lock", "head4-lock", "head5-lock", "head6-lock",
-            "soccer1-crown", "soccer1-lose", "soccer2-crown", "soccer2-lose"};
+            "soccer1-crown", "soccer1-lose", "soccer2-crown", "soccer2-lose",
+            "igorette", "igorette-chourou", "igorette-lock", "sandette", "sandette-chourou", "sandette-lock"};
 
     /**
-     * Bibliothèques chargées à la demande : 54 variantes du joueur (8 Mo de texture chacune, 1 à 4 portées) et ending
+     * Bibliothèques chargées à la demande : 66 variantes du joueur (8 Mo de texture chacune, 1 à 4 portées) et ending
      * (fin du jeu) ; avant, toutes étaient chargées au début de la partie (740 Mo de textures).
      */
     private static String[] lazySpriteLibs() {
@@ -866,6 +889,8 @@ public final class GameView implements Disposable {
         boolean noWeapon = ((extra >> 16) & 0xff) == 0; // arme -1 : écharpe grise et cadenas
         String v;
         if (skin <= 1 && head >= 2 && head <= 6) v = "hammer_player_head" + head;
+        else if (skin <= 1 && head == Const.HEAD_IGORETTE) v = "hammer_player_igorette";
+        else if (skin == 2 && head == Const.HEAD_SANDETTE) v = "hammer_player_sandette";
         else if (skin < PLAYER_VARIANTS.length && PLAYER_VARIANTS[skin] != null) v = PLAYER_VARIANTS[skin];
         else v = "hammer_player_igor";
         String mood = "";
@@ -1249,9 +1274,9 @@ public final class GameView implements Disposable {
             y -= fpsFont.getLineHeight();
         }
     }
-    /** Partie en ligne : nom du joueur connecté (affiché à gauche du second bandeau), null hors ligne. */
+    /** Partie en ligne : nom des autres joueurs (affiché à gauche du second bandeau), null hors ligne. */
     public String onlineWith;
-    /** Partie en ligne : ping avec l'autre joueur en ms (-1 pas encore mesuré), affiché dans le second bandeau. */
+    /** Partie en ligne : ping en ms (-1 pas encore mesuré ; chez l'hôte, le plus long des invités), affiché dans le second bandeau. */
     public java.util.function.IntSupplier ping;
 
     /** gui.GameInterface : vies (BASE_X, BASE_X_RIGHT, BASE_WIDTH), au plus 8 chapeaux puis « + ». */
@@ -1311,22 +1336,35 @@ public final class GameView implements Disposable {
 
     /**
      * Bandeau d'origine (gui.GameInterface) : clip hammer_interf_game en bas (image 1 solo, 2 à deux joueurs,
-     * 3 Time Attack), lettres EXTEND ramassées, chapeaux des vies (8 au plus, puis « + »), score et niveau.
+     * 3 Time Attack), lettres EXTEND ramassées, chapeaux des vies (8 au plus, puis « + »), score et niveau. À 3 et 4
+     * joueurs (coop en ligne), une seconde barre identique dessous pour Igorette (à gauche) et Sandette (à droite).
      */
     private void drawInterface(RenderFrame f) {
         int np = f.names == null ? 0 : f.names.length;
         if (np == 0) return;
         int frame = f.timeAttack ? 3 : np > 1 ? 2 : 1;
-        float base = LevelRenderer.DOC_HEIGHT; // mc._y = DOC_HEIGHT, mc._x = -xOffset
-        boolean clip = sprites.draw(batch, "hammer_interf_game", -1, frame, 0, base, 1, 1, LevelRenderer.DOC_HEIGHT);
-        if (!clip) fillRect(0, base - 33, LevelRenderer.DOC_WIDTH, 33, 0.18f, 0.15f, 0.25f, 1);
+        if (scoreBars > 1) { // fond violet (bord sombre de la barre) : pas de rangée noire entre et sous les deux barres
+            fillRect(0, LevelRenderer.DOC_HEIGHT - 2, LevelRenderer.DOC_WIDTH, BAND_HEIGHT + 2, 0.506f, 0.427f, 0.576f, 1);
+        }
+        for (int bar = 0; bar < scoreBars; bar++) {
+            float base = LevelRenderer.DOC_HEIGHT + bar * SCORE_BAR; // mc._y = DOC_HEIGHT, mc._x = -xOffset
+            boolean clip = sprites.draw(batch, "hammer_interf_game", -1, frame, 0, base, 1, 1, LevelRenderer.DOC_HEIGHT);
+            int h = bar == 0 ? 33 : SCORE_BAR; // sans les sprites : bandeau d'origine plein, puis la barre à deux
+            if (!clip) fillRect(0, base - h, LevelRenderer.DOC_WIDTH, h, 0.18f, 0.15f, 0.25f, 1);
+            drawScoreBar(f, frame, base, bar * 2, Math.min(np, bar * 2 + 2));
+        }
+    }
+
+    /** Une barre de score : joueurs {@code first} (à gauche) à {@code end} exclu (à droite). */
+    private void drawScoreBar(RenderFrame f, int frame, float base, int first, int end) {
+        int np = f.names.length;
         // lettres EXTEND
         if (frame != 3) {
-            for (int pid = 0; pid < Math.min(np, 2); pid++) {
+            for (int pid = first; pid < end; pid++) {
                 int mask = f.extendMasks == null || pid >= f.extendMasks.length ? 0 : f.extendMasks[pid];
                 for (int i = 0; i < 7; i++) {
                     if ((mask & (1 << i)) == 0) continue;
-                    String part = "letter" + pid + "_" + i + (frame > 1 ? "#" + frame : "");
+                    String part = "letter" + (pid - first) + "_" + i + (frame > 1 ? "#" + frame : "");
                     sprites.drawPart(batch, "hammer_interf_game", part, 1, 0, base, 1, 1, Float.NaN, LevelRenderer.DOC_HEIGHT);
                 }
             }
@@ -1334,10 +1372,11 @@ public final class GameView implements Disposable {
         // vies : chapeaux d'Igor
         if (!f.tutorial) {
             float baseX = frame == 3 ? 8 : 92, baseXRight = frame == 3 ? 386 : 300, baseW = frame == 3 ? 15 : 20;
-            for (int pid = 0; pid < Math.min(np, 2); pid++) {
+            for (int pid = first; pid < end; pid++) {
                 float w = np > 1 && frame != 3 ? 0.6f * baseW : baseW;
                 float bx = baseX;
-                if (pid == 1) {
+                boolean right = pid - first == 1;
+                if (right) {
                     w = -w;
                     bx = baseXRight;
                 }
@@ -1346,7 +1385,7 @@ public final class GameView implements Disposable {
                     sprites.draw(batch, "hammer_interf_life", -1, 23, bx + i * w, base - 19, 1, 1, LevelRenderer.DOC_HEIGHT);
                 }
                 if (v > MAX_LIVES) {
-                    float mx = bx + w * MAX_LIVES - 4 - (pid > 0 ? w : 0);
+                    float mx = bx + w * MAX_LIVES - 4 - (right ? w : 0);
                     sprites.draw(batch, "hammer_interf_more", -1, 1, mx, base - 25, 1, 1, LevelRenderer.DOC_HEIGHT);
                 }
             }
@@ -1357,8 +1396,8 @@ public final class GameView implements Disposable {
             String lvl = shownLevel(f);
             hudText(lvl, 274.8f, 317.3f, base - 19.2f, 2, 1.15f, LEVEL_COLOR);
         } else if (frame == 2) {
-            hudText(scoreText(f.scores[0]), 0.1f, 94.3f, base - 21.7f, 0, 0.95f, Color.WHITE);
-            hudText(scoreText(f.scores[1]), 325.9f, 420.1f, base - 21.7f, 1, 0.95f, Color.WHITE);
+            hudText(scoreText(f.scores[first]), 0.1f, 94.3f, base - 21.7f, 0, 0.95f, Color.WHITE);
+            if (end > first + 1) hudText(scoreText(f.scores[first + 1]), 325.9f, 420.1f, base - 21.7f, 1, 0.95f, Color.WHITE);
         } else {
             hudText(Game.formatTime(f.chronoMs), 141.1f, 279.7f, base - 23.3f, 2, 1.45f, Color.WHITE);
         }
@@ -1393,9 +1432,13 @@ public final class GameView implements Disposable {
     /** Second bandeau, sous celui d'origine : niveau (et chrono), joueurs, aide. */
     private void drawSecondBand(RenderFrame f) {
         batch.setColor(0.08f, 0.06f, 0.12f, 1);
-        batch.draw(white, 0, -BAND_HEIGHT, LevelRenderer.DOC_WIDTH, BAND_HEIGHT);
+        if (scoreBars > 1) { // 3 et 4 joueurs : la seconde barre de score occupe le bandeau (fond violet, drawInterface)
+            batch.setColor(Color.WHITE);
+            return;
+        }
+        batch.draw(white, 0, -belowDoc(), LevelRenderer.DOC_WIDTH, BAND_HEIGHT);
         batch.setColor(Color.WHITE);
-        float y = -BAND_HEIGHT / 2f + 5;
+        float y = -belowDoc() + BAND_HEIGHT / 2f + 5;
         if (onlineWith != null) { // en ligne : joueur connecté à gauche, ping, comment quitter à droite
             font.setColor(LEVEL_COLOR);
             font.draw(batch, Tr.t("En ligne avec ") + onlineWith, 6, y);
@@ -1775,7 +1818,7 @@ public final class GameView implements Disposable {
 
     public void resize(int width, int height) {
         viewport.update(width, height, false);
-        viewport.getCamera().position.set(LevelRenderer.DOC_WIDTH / 2f, (LevelRenderer.DOC_HEIGHT - BAND_HEIGHT) / 2f, 0);
+        viewport.getCamera().position.set(LevelRenderer.DOC_WIDTH / 2f, (LevelRenderer.DOC_HEIGHT - belowDoc()) / 2f, 0);
         viewport.getCamera().update();
     }
 

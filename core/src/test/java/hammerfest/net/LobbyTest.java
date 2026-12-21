@@ -71,6 +71,61 @@ class LobbyTest {
         }
     }
 
+    /** Coop à 4 : trois invités numérotés dans leur ordre d'arrivée, le quatrième refusé, renumérotation au lancement. */
+    @Test
+    void upToThreeGuestsNumberedInArrivalOrder() throws Exception {
+        try (HostSession host = new HostSession("Alexis")) {
+            host.setCapacity(HostSession.MAX_GUESTS);
+            host.start(TCP + 20, UDP + 20, DISC + 20);
+            String[] names = {"Bob", "Carole", "David", "Eve"};
+            ClientSession[] c = new ClientSession[names.length];
+            for (int i = 0; i < names.length; i++) {
+                c[i] = new ClientSession();
+                c[i].connect(InetAddress.getLoopbackAddress(), TCP + 20, UDP + 20, names[i], "id-" + i);
+                Thread.sleep(150); // ordre d'arrivée fixé
+            }
+            for (int i = 0; i < 3; i++) {
+                NetEvent ask = await(host::poll, 3000);
+                assertEquals(NetEvent.Type.JOIN_ASKED, ask.type);
+                assertEquals(names[i], ask.name, "demandes présentées dans l'ordre d'arrivée");
+                assertEquals(i + 1, host.accept(ask.name), "Sandy, puis Igorette, puis Sandette");
+                assertEquals(NetEvent.Type.ACCEPTED, await(c[i]::poll, 3000).type);
+            }
+            NetEvent full = await(c[3]::poll, 3000);
+            assertEquals(NetEvent.Type.REFUSED, full.type);
+            assertEquals("Partie complète", full.text);
+            assertEquals(3, host.guestCount());
+
+            // l'invité 2 (Igorette) envoie ses touches : l'hôte sait qui joue, quel que soit le pid annoncé
+            Net.InputMsg in = new Net.InputMsg();
+            in.pid = 1;
+            in.bits = 4;
+            c[1].send(in);
+            NetEvent msg = await(host::poll, 3000);
+            assertEquals(2, msg.pid);
+            assertEquals(2, ((Net.InputMsg) msg.message).pid);
+
+            // Carole part avant le lancement : David devient le joueur 3 (Igorette), sans trou
+            c[1].close();
+            NetEvent left = await(host::poll, 3000);
+            assertEquals(NetEvent.Type.DISCONNECTED, left.type);
+            assertEquals(2, left.pid);
+            assertEquals(3, host.beginGame(), "hôte et deux invités");
+            assertEquals("Bob", host.guestName(1));
+            assertEquals("David", host.guestName(2));
+            assertNull(host.guestName(3));
+
+            // partie lancée : plus d'arrivée
+            ClientSession late = new ClientSession();
+            late.connect(InetAddress.getLoopbackAddress(), TCP + 20, UDP + 20, "Fred", "id-fred");
+            NetEvent r = await(late::poll, 3000);
+            assertEquals(NetEvent.Type.REFUSED, r.type);
+            assertEquals("Partie déjà lancée", r.text);
+            for (ClientSession s : c) s.close();
+            late.close();
+        }
+    }
+
     @Test
     void hostCanRefuse() throws Exception {
         try (HostSession host = new HostSession("Alexis")) {

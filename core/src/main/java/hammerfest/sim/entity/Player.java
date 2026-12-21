@@ -375,15 +375,18 @@ public class Player extends Physics {
             resurrect();
             return;
         }
-        // Plus de vies : avec le partage de vies, on en prend une à un autre joueur encore en jeu
+        // Plus de vies : avec le partage de vies, on en prend une au joueur qui en a le plus (le premier à égalité),
+        // l'équipe continue tant que l'un d'eux en a encore
         if (game.hasOption("lifesharing")) {
+            Player donor = null;
             for (Player p : game.players()) {
-                if (p.uniqId != uniqId && p.lives > 0) {
-                    p.lives--;
-                    lives = 0;
-                    resurrect();
-                    return;
-                }
+                if (p.uniqId != uniqId && p.lives > 0 && (donor == null || p.lives > donor.lives)) donor = p;
+            }
+            if (donor != null) {
+                donor.lives--;
+                lives = 0;
+                resurrect();
+                return;
             }
         }
         game.onGameOver();
