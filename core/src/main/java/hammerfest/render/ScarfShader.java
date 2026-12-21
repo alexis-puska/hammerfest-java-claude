@@ -20,7 +20,7 @@ public final class ScarfShader implements Disposable {
             {0xff0000, 0x990000}, // 5 bombe rouge
             {0xd5bf00, 0x009900}, // 6 flèches
             {0xff9900, 0xf74900}, // 7 boules de feu
-            {0xff9900, 0xf74900}, // 8 perles (même image que le feu dans le SWF)
+            {0xa6dcf4, 0x0b92ca}, // 8 perles du collier rafraîchissant : bleu glacé (image 9 du clip 477)
             {0xb965fe, 0x5b02b7}, // 9 bombe répulsive (image 9 : violet)
     };
 
