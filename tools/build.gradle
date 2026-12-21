@@ -37,7 +37,9 @@ def spriteLibs = onlyLibs ?: ['anims', 'gfx', 'ending']
 def playerVariants = ['igor', 'sandy', 'soccer1', 'soccer2', 'head2', 'head3', 'head4', 'head5', 'head6',
     'igor-chourou', 'sandy-chourou', 'head2-chourou', 'head3-chourou', 'head4-chourou', 'head5-chourou', 'head6-chourou',
     'igor-lock', 'sandy-lock', 'head2-lock', 'head3-lock', 'head4-lock', 'head5-lock', 'head6-lock',
-    'soccer1-crown', 'soccer1-lose', 'soccer2-crown', 'soccer2-lose']
+    'soccer1-crown', 'soccer1-lose', 'soccer2-crown', 'soccer2-lose',
+    // coop en ligne à 3 et 4 joueurs
+    'igorette', 'igorette-chourou', 'igorette-lock', 'sandette', 'sandette-chourou', 'sandette-lock']
 // chacune aussi avec la carotte d'Igor (famille 108 ou objet 102) : <v>-carot
 playerVariants = playerVariants + playerVariants.collect { it + '-carot' }
 // variantes traitées : toutes sans -Plibs ; -Pvariants=all ou -Pvariants=igor,sandy pour les choisir (avec -Plibs=…)
@@ -104,7 +106,9 @@ tasks.register('playerVariants') {
       classpath = sourceSets.main.runtimeClasspath
       mainClass = 'hammerfest.tools.PlayerVariants'
       maxHeapSize = '2g'
-      args new File(swfExport, 'anims.xml').absolutePath, swfExport.absolutePath
+      // -Pvariants=igorette,sandette : seulement ces variantes (et leurs versions -carot)
+      def only = project.findProperty('variants')?.toString()?.split(',') as List ?: []
+      args([new File(swfExport, 'anims.xml').absolutePath, swfExport.absolutePath] + only)
     }
   }
 }

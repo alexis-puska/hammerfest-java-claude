@@ -22,12 +22,19 @@ public final class NetEvent {
     public final String name;
     public final String text;
     public final Object message;
+    /** Hôte : numéro de joueur de l'invité concerné (MESSAGE, DISCONNECTED), 0 sinon. */
+    public final int pid;
 
     NetEvent(Type type, String name, String text, Object message) {
+        this(type, name, text, message, 0);
+    }
+
+    NetEvent(Type type, String name, String text, Object message, int pid) {
         this.type = type;
         this.name = name;
         this.text = text;
         this.message = message;
+        this.pid = pid;
     }
 
     @Override

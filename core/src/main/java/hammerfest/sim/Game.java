@@ -238,25 +238,16 @@ public class Game {
                 int cx = pid == 0 ? px : (int) (LEVEL_WIDTH * 0.5 + (LEVEL_WIDTH * 0.5 - px));
                 p.initPlayer(this, Entity.xCtr(cx), Entity.yCtr(world.data.playerY));
                 p.baseColor = BASE_COLORS[pid]; // TimeAttackMulti.initPlayer (contour inchangé)
-                if (pid == 1) {
-                    p.name = "Sandy";
-                    p.skin = 2;
-                    p.defaultHead = HEAD_SANDY;
-                    p.head = p.defaultHead;
-                }
+                dress(p);
             } else if (fl_multi) {
-                // MultiCoop.initGame : joueurs lâchés du haut de l'écran, colonnes 5 et 14
-                p.initPlayer(this, Entity.xCtr(pid == 0 ? 5 : 14), Entity.yCtr(-2));
-                // MultiCoop.initPlayer : moitié des vies (arrondie au-dessus) ; le joueur 2 est Sandy
+                // MultiCoop.initGame : joueurs lâchés du haut de l'écran, colonnes 5 et 14 ; à 3 et 4 joueurs (coop en
+                // ligne), Igorette part avec Igor et Sandette avec Sandy
+                p.initPlayer(this, Entity.xCtr(pid % 2 == 0 ? 5 : 14), Entity.yCtr(-2));
+                // MultiCoop.initPlayer : moitié des vies (arrondie au-dessus), la même pour chacun
                 p.lives = (int) Math.ceil(p.lives * 0.5);
-                p.baseColor = BASE_COLORS[pid];
-                p.darkColor = DARK_COLORS[pid];
-                if (pid == 1) {
-                    p.name = "Sandy";
-                    p.skin = 2;
-                    p.defaultHead = HEAD_SANDY;
-                    p.head = p.defaultHead;
-                }
+                p.baseColor = COOP_BASE_COLORS[pid];
+                p.darkColor = COOP_DARK_COLORS[pid];
+                dress(p);
             } else {
                 p.initPlayer(this, Entity.xCtr(world.data.playerX), Entity.yCtr(world.data.playerY));
             }
@@ -265,6 +256,26 @@ public class Game {
             allPlayers.add(p);
         }
         onLevelReady();
+    }
+
+    /** Nombre maximal de joueurs : 2 sur un même PC, jusqu'à 4 en coop en ligne. */
+    public static final int MAX_PLAYERS = 4;
+    /**
+     * Couleurs des points gagnés en coop (Data.BASE_COLORS / DARK_COLORS pour Igor et Sandy) ; Igorette et Sandette
+     * ont le contour prune de la fleur d'Igorette.
+     */
+    static final int[] COOP_BASE_COLORS = {BASE_COLORS[0], BASE_COLORS[1], 0xffffff, 0xf4e093};
+    static final int[] COOP_DARK_COLORS = {DARK_COLORS[0], DARK_COLORS[1], 0x9c3861, 0x9c3861};
+
+    /** Personnage du joueur {@code pid} en multi : Igor, Sandy, Igorette, Sandette (ordre d'arrivée en ligne). */
+    static void dress(Player p) {
+        switch (p.pid) {
+            case 1: p.name = "Sandy"; p.skin = 2; p.defaultHead = HEAD_SANDY; break;
+            case 2: p.name = "Igorette"; p.skin = 1; p.defaultHead = HEAD_IGORETTE; break;
+            case 3: p.name = "Sandette"; p.skin = 2; p.defaultHead = HEAD_SANDETTE; break;
+            default: return; // Igor : réglages du joueur
+        }
+        p.head = p.defaultHead;
     }
 
     /** Un cycle de jeu. {@code inputs[pid]} : entrées du joueur pid pour ce cycle. */

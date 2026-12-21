@@ -72,6 +72,11 @@ public final class Const {
     public static final int HEAD_AFRO = 2, HEAD_CERBERE = 3, HEAD_PIOU = 4, HEAD_MARIO = 5, HEAD_TUB = 6;
     public static final int HEAD_NORMAL = 1, HEAD_LOSE = 8, HEAD_CROWN = 9, HEAD_SANDY = 10, HEAD_SANDY_LOSE = 11,
             HEAD_SANDY_CROWN = 12;
+    /**
+     * Joueurs 3 et 4 de la coop en ligne : Igorette (chapeau 7 du SWF, Data.HEAD_IGORETTE, que l'original n'utilise
+     * pas) et Sandette (13, propre au portage : chapeau de Sandy avec la fleur d'Igorette, variante PlayerVariants).
+     */
+    public static final int HEAD_IGORETTE = 7, HEAD_SANDETTE = 13;
     /** Fonds d'ambiance (Data.BG_*), images du clip hammer_special_bg (id + 1). */
     public static final int BG_STAR = 0, BG_ORANGE = 2, BG_CONSTEL = 5, BG_GHOSTS = 7, BG_PYRAMID = 9,
             BG_SINGER = 10, BG_STORM = 11, BG_GUU = 12;

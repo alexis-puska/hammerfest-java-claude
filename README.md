@@ -2,7 +2,8 @@
 
 Portage hors ligne du jeu Flash **« Les cavernes de Hammerfest »** (Motion Twin, 2006) en Java 17 avec libGDX :
 Aventure, Apprentissage, Time Attack, SoccerFest et Tubercourse ; frigo, quêtes et statistiques sauvegardés en
-local ; jeu à deux sur le même poste ou en ligne ; clavier et manettes Xbox / PlayStation.
+local ; jeu à deux sur le même poste, ou en ligne jusqu'à quatre en multi coopératif (Igor, Sandy, Igorette et
+Sandette) ; clavier et manettes Xbox / PlayStation.
 
 Le plan, les choix techniques et l'état du portage sont décrits dans [PLAN.md](PLAN.md).
 
@@ -308,14 +309,16 @@ aussi exportés à 200 % (une à deux heures) :
 `tools:packSprites` prend les dossiers `-x2` quand ils existent. Un clip trop grand pour une page d'atlas une fois
 zoomé (la bande de nuages) reste à 100 %. `gfx` (fonds en images bitmap) et `ending` restent à 100 %.
 
-### 5. Variantes du joueur (Sandy, chapeaux, tenues de foot, collier, sans arme)
+### 5. Variantes du joueur (Sandy, Igorette, Sandette, chapeaux, tenues de foot, collier, sans arme)
 
 ```bash
 ./gradlew tools:playerVariants   # build/swf-export/anims-<variante>.xml
-./export-variants.sh             # images des 27 variantes (environ 1 min chacune)
+./export-variants.sh             # images des 33 variantes et de leur version avec la carotte (environ 1 min chacune)
 ```
 
-`./export-variants.sh igor-lock sandy-lock` n'exporte que les variantes données.
+`./export-variants.sh igor-lock sandy-lock` n'exporte que les variantes données ;
+`./gradlew tools:playerVariants -Pvariants=sandette,sandette-lock` ne prépare que celles-là, et
+`./gradlew tools:packSprites -Plibs=none -Pvariants=…` n'assemble que leurs atlas.
 
 ### 6. Sons
 

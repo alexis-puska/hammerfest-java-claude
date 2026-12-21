@@ -20,7 +20,8 @@ import java.util.List;
 
 /**
  * Lobby de l'hôte : la partie est annoncée comme « Partie de &lt;nom&gt; » sur le réseau local, le port est ouvert
- * sur la box (UPnP) et chaque demande de connexion est présentée avec Accepter / Refuser.
+ * sur la box (UPnP) et chaque demande de connexion est présentée avec Accepter / Refuser. Jusqu'à 3 invités (Sandy,
+ * Igorette, Sandette dans l'ordre d'arrivée) ; à plus d'un invité, seul le Multi coopératif peut être lancé.
  */
 public class HostLobbyScreen extends MenuScreen {
 
@@ -28,7 +29,10 @@ public class HostLobbyScreen extends MenuScreen {
     private final Label status = label("", "dim");
     private final Label upnp = label("", "dim");
     private final Table request = new Table();
-    private final Label player2 = label(Tr.t("Joueur 2 : en attente d'un joueur…"), "default");
+    /** Personnages des joueurs, dans l'ordre d'arrivée (0 : l'hôte). */
+    static final String[] CHARACTERS = {"Igor", "Sandy", "Igorette", "Sandette"};
+    /** Places des invités (joueurs 2 à 4). */
+    private final Label[] slots = new Label[HostSession.MAX_GUESTS + 1];
     private String askedName;
     private boolean leaving;
     /** Session confiée à l'écran de partie (ne pas la fermer en quittant le lobby). */
@@ -38,14 +42,19 @@ public class HostLobbyScreen extends MenuScreen {
     public HostLobbyScreen(HammerfestGame game) {
         super(game);
         host = new HostSession(game.save.playerName);
+        host.setCapacity(HostSession.MAX_GUESTS);
         Table panel = panel(Tr.t("Partie de ") + game.save.playerName);
 
         panel.add(label(Tr.t("Adresses de cette machine (réseau local) :"), "heading")).padBottom(4).row();
         panel.add(label(String.join("   ", localAddresses()), "default")).padBottom(10).row();
         upnp.setWrap(true);
         panel.add(upnp).width(560).padBottom(10).row();
-        panel.add(label(Tr.t("Joueur 1 : ") + game.save.playerName + Tr.t(" (vous)"), "default")).padBottom(4).row();
-        panel.add(player2).padBottom(12).row();
+        panel.add(label(Tr.t("Joueur 1 : ") + game.save.playerName + Tr.t(" (vous)") + " - Igor", "default")).padBottom(4).row();
+        for (int pid = 1; pid < slots.length; pid++) {
+            slots[pid] = label("", "default");
+            panel.add(slots[pid]).padBottom(pid == slots.length - 1 ? 12 : 4).row();
+        }
+        refreshSlots();
 
         request.setVisible(false);
         panel.add(request).width(560).padBottom(12).row();
@@ -95,11 +104,10 @@ public class HostLobbyScreen extends MenuScreen {
         request.pad(10);
         request.add(label(name + Tr.t(" veut rejoindre la partie"), "heading")).colspan(2).padBottom(8).row();
         TextButton yes = button(Tr.t("Accepter"), () -> {
-            host.accept(askedName);
-            player2.setText(Tr.t("Joueur 2 : ") + askedName);
-            player2.setStyle(skin.get("ok", Label.LabelStyle.class));
-            status.setText(askedName + Tr.t(" a rejoint la partie. Choisissez le mode de jeu."));
             request.setVisible(false);
+            if (host.accept(askedName) < 0) return;
+            refreshSlots();
+            status.setText(askedName + Tr.t(" a rejoint la partie. Choisissez le mode de jeu."));
             showLaunch();
         });
         TextButton no = button(Tr.t("Refuser"), () -> {
@@ -120,9 +128,9 @@ public class HostLobbyScreen extends MenuScreen {
                     showRequest(e.name);
                     break;
                 case DISCONNECTED:
-                    launch.setVisible(false);
-                    player2.setText(Tr.t("Joueur 2 : en attente d'un joueur…"));
-                    player2.setStyle(skin.get("default", Label.LabelStyle.class));
+                    refreshSlots();
+                    if (host.guestCount() == 0) launch.setVisible(false);
+                    else showLaunch(); // modes à deux de nouveau possibles avec un seul invité
                     status.setText((e.name != null ? e.name : Tr.t("Le joueur")) + Tr.t(" est parti (") + e.text + ").");
                     break;
                 default:
@@ -132,7 +140,17 @@ public class HostLobbyScreen extends MenuScreen {
         super.render(delta);
     }
 
-    /** Modes à deux joueurs proposés en ligne. */
+    /** Places des invités : nom et personnage, ou en attente. */
+    private void refreshSlots() {
+        for (int pid = 1; pid < slots.length; pid++) {
+            String name = host.guestName(pid);
+            slots[pid].setText(Tr.t("Joueur ") + (pid + 1) + " - " + CHARACTERS[pid] + " : "
+                    + (name != null ? name : Tr.t("en attente d'un joueur…")));
+            slots[pid].setStyle(skin.get(name != null ? "ok" : "dim", Label.LabelStyle.class));
+        }
+    }
+
+    /** Modes proposés en ligne (à 3 et 4 joueurs : Multi coopératif seulement). */
     private static final String[] ONLINE_MODES = {"multicoop", "soccer", "timeattackmulti"};
 
     /** Mode choisi pour la partie en ligne, options et terrain comme dans l'écran Jouer (déblocages de l'hôte). */
@@ -149,11 +167,14 @@ public class HostLobbyScreen extends MenuScreen {
         for (String id : ONLINE_MODES) {
             hammerfest.data.GameModes.Mode m = hammerfest.data.GameModes.mode(id);
             boolean unlocked = PlayScreen.isUnlocked(game, m);
+            boolean fits = "multicoop".equals(id) || host.guestCount() <= 1; // SoccerFest, Time Attack : à deux
             String name = Tr.t(m.label.replace(" (2 joueurs, même PC)", "").replace(" (même PC)", ""));
-            TextButton b = new TextButton(name + (unlocked ? "" : "  - " + ModeOptionsTable.lockText(game, m.unlockMode)),
-                    skin, "small");
+            String why = !unlocked ? "  - " + ModeOptionsTable.lockText(game, m.unlockMode)
+                    : !fits ? "  - " + Tr.t("2 joueurs seulement") : "";
+            TextButton b = new TextButton(name + why, skin, "small");
             b.getLabel().setAlignment(com.badlogic.gdx.utils.Align.left);
             b.getLabelCell().padLeft(10);
+            unlocked &= fits;
             b.setDisabled(!unlocked);
             group.add(b);
             if (unlocked && (onlineMode == null || m.id.equals(game.save.lastMode))) {
@@ -185,6 +206,7 @@ public class HostLobbyScreen extends MenuScreen {
 
     private void start() {
         if (!host.hasPeer() || onlineMode == null) return;
+        if (host.guestCount() > 1 && !"multicoop".equals(onlineMode.id)) return; // à plus de deux : coop seulement
         // options mémorisées : seules celles de ce mode sont remplacées (l'écran Jouer garde les siennes)
         game.save.lastOptions.removeIf(o -> onlineMode.options.stream().anyMatch(opt -> opt.id.equals(o)));
         game.save.lastOptions.addAll(onlineOptions.checked());

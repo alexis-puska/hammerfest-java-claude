@@ -22,14 +22,16 @@ import hammerfest.sim.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringJoiner;
 import java.util.Set;
 
 /**
  * Écran de partie : simulation {@link Game} à pas fixe (32 cycles/s, comme Timer.wantedFPS), entrées clavier
  * et manette converties en {@link InputFrame}, dessin par {@link GameView} à partir d'un {@link RenderFrame}.
  *
- * <p>En ligne ({@code host} non nul) : cet écran est l'hôte qui fait foi. Le joueur 2 est piloté par les
- * touches reçues du client, et un instantané lui est envoyé tous les {@link #SEND_EVERY} cycles.</p>
+ * <p>En ligne ({@code host} non nul) : cet écran est l'hôte qui fait foi. Les joueurs 2 à 4 (Sandy, Igorette,
+ * Sandette) sont pilotés par les touches reçues de leur client, et un instantané est envoyé à chacun tous les
+ * {@link #SEND_EVERY} cycles.</p>
  */
 public class GameScreen extends ScreenAdapter {
 
@@ -54,9 +56,11 @@ public class GameScreen extends ScreenAdapter {
     /** Grille déjà dessinée localement / envoyée au client (niveau et version). */
     private String localGridKey, sentGridKey;
     private final List<Game.Event> pendingRemote = new ArrayList<>();
-    /** Touches du client : état tenu (dernier reçu) et appuis brefs accumulés. */
-    private int remoteHeld, remoteLatched;
-    private boolean remoteGone;
+    /** Touches de chaque invité (par numéro de joueur) : état tenu (dernier reçu) et appuis brefs accumulés. */
+    private final int[] remoteHeld = new int[Game.MAX_PLAYERS], remoteLatched = new int[Game.MAX_PLAYERS];
+    /** Invités partis (leur personnage reste immobile) ; dernier tick de touches reçu de chacun. */
+    private final boolean[] remoteGone = new boolean[Game.MAX_PLAYERS];
+    private final int[] lastRemoteTick = {-1, -1, -1, -1};
 
     public GameScreen(HammerfestGame app, GameModes.Mode mode, Set<String> options) {
         this(app, mode, options, System.nanoTime(), null);
@@ -76,16 +80,22 @@ public class GameScreen extends ScreenAdapter {
         if ("adventure".equals(mode.levelSet)) {
             game.setDimensions(hammerfest.data.GameData.ADVENTURE_DIMENSIONS, app.data::levels, app.data.portals);
         }
-        game.start(startLevel(mode, opts, game), mode.players);
+        // en ligne : l'hôte et ses invités (2 à 4 joueurs, numérotés dans leur ordre d'arrivée)
+        int players = host != null ? host.beginGame() : mode.players;
+        game.start(startLevel(mode, opts, game), players);
         if (host != null) {
-            view.onlineWith = host.peerName();
-            view.ping = host::ping;
-            Net.StartGame start = new Net.StartGame();
-            start.modeId = mode.id;
-            start.options = opts.toArray(new String[0]);
-            start.seed = seed;
-            start.clientPid = 1;
-            host.send(start);
+            StringJoiner with = new StringJoiner(", ");
+            for (int pid = 1; pid < players; pid++) with.add(host.guestName(pid));
+            view.onlineWith = with.toString();
+            view.ping = host::ping; // le plus long des invités
+            for (int pid = 1; pid < players; pid++) {
+                Net.StartGame start = new Net.StartGame();
+                start.modeId = mode.id;
+                start.options = opts.toArray(new String[0]);
+                start.seed = seed;
+                start.clientPid = pid;
+                host.send(pid, start);
+            }
         }
         frame = capture(new ArrayList<>());
         view.advance(frame, 0);
@@ -222,7 +232,7 @@ public class GameScreen extends ScreenAdapter {
 
     /** En ligne : la pause et la carte valent pour les deux joueurs, le client reçoit le nouvel état. */
     private void sendPauseState() {
-        if (host == null || remoteGone) return;
+        if (host == null) return;
         Net.PauseMsg m = new Net.PauseMsg();
         m.paused = view.paused;
         m.map = view.mapOpen;
@@ -278,9 +288,11 @@ public class GameScreen extends ScreenAdapter {
         InputFrame[] out = new InputFrame[game.players().size()];
         for (int pid = 0; pid < out.length; pid++) {
             int bits;
-            if (host != null && pid == 1) { // joueur distant
-                bits = remoteHeld | remoteLatched;
-                remoteLatched = 0;
+            if (host != null && pid > 0) { // joueur distant
+                bits = remoteHeld[pid] | remoteLatched[pid];
+                remoteLatched[pid] = 0;
+            } else if (host == null && pid >= pendingBits.length) {
+                bits = 0; // sur un même PC, deux joueurs au plus (clavier) : pas de commandes au-delà
             } else {
                 int local = host != null ? 0 : pid; // en ligne, toutes les commandes locales pilotent le joueur 1
                 bits = pendingBits[local];
@@ -298,18 +310,20 @@ public class GameScreen extends ScreenAdapter {
     private void pollNetwork() {
         if (host == null) return;
         for (NetEvent e = host.poll(); e != null; e = host.poll()) {
+            int pid = e.pid;
+            if (pid <= 0 || pid >= Game.MAX_PLAYERS) continue;
             if (e.type == NetEvent.Type.MESSAGE && e.message instanceof Net.InputMsg) {
                 Net.InputMsg in = (Net.InputMsg) e.message;
-                remoteHeld = in.bits;
-                lastRemoteTick = Math.max(lastRemoteTick, in.tick);
-                remoteLatched |= in.bits;
+                remoteHeld[pid] = in.bits;
+                lastRemoteTick[pid] = Math.max(lastRemoteTick[pid], in.tick);
+                remoteLatched[pid] |= in.bits;
             } else if (e.type == NetEvent.Type.MESSAGE && e.message instanceof Net.PauseMsg) {
                 if (finished) continue; // le joueur distant met en pause, ouvre la carte, ou reprend
                 if (((Net.PauseMsg) e.message).map && view.hasMap()) toggleMap();
                 else togglePause();
-            } else if (e.type == NetEvent.Type.DISCONNECTED && !remoteGone) {
-                remoteGone = true;
-                remoteHeld = 0;
+            } else if (e.type == NetEvent.Type.DISCONNECTED && !remoteGone[pid]) {
+                remoteGone[pid] = true; // son personnage reste en jeu, immobile
+                remoteHeld[pid] = 0;
                 view.alert((e.name != null ? e.name : Tr.t("L'autre joueur")) + Tr.t(" a quitté la partie"));
             }
         }
@@ -354,18 +368,17 @@ public class GameScreen extends ScreenAdapter {
     }
 
     /** Instantané pour le client : événements accumulés, grille si elle a changé depuis le dernier envoi. */
-    /** Dernier tick de touches reçu du client. */
-    private int lastRemoteTick = -1;
-
     private void sendFrame() {
-        if (remoteGone) return;
         String key = game.set.name + "/" + game.currentDim + "/" + game.levelId + "/" + game.world.version;
         boolean withGrid = !key.equals(sentGridKey);
         sentGridKey = key;
         RenderFrame f = RenderFrame.capture(game, pendingRemote, withGrid);
-        f.ackTick = lastRemoteTick; // prédiction du client : touches prises en compte jusqu'à ce tick
         pendingRemote.clear();
-        host.send(f);
+        for (int pid = 1; pid < game.players().size() && pid < Game.MAX_PLAYERS; pid++) {
+            if (remoteGone[pid]) continue;
+            f.ackTick = lastRemoteTick[pid]; // prédiction de ce client : ses touches prises en compte jusqu'à ce tick
+            host.send(pid, f); // KryoNet sérialise à l'envoi : chacun reçoit son ackTick
+        }
     }
 
     /** Fin de partie (game over, fin du set ou abandon) : frigo/stats/quêtes puis récapitulatif. */

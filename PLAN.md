@@ -344,6 +344,21 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   (`RenderFrame.shieldIds`, `iceIds`, `ninjaIds`) et suivent sa position interpolée ou prédite (`RenderFrame.follow`).
 - Fin de partie : le client range les objets ramassés dans son frigo, ses stats et quêtes sont mises à jour.
 - Testé : local, deux postes du même réseau, Internet avec UPnP (légère latence avant la prédiction).
+- **Coop en ligne à 4 (0.3.0, branche multi-4-joueur)** : l'hôte (Igor) accepte jusqu'à 3 invités
+  (`HostSession.setCapacity`), numérotés dans leur ordre d'arrivée : Sandy, Igorette, Sandette ; renumérotés sans
+  trou au lancement (`HostSession.beginGame`), plus d'arrivée ensuite (« Partie déjà lancée »). À plus d'un invité,
+  seul le Multi coopératif se lance (SoccerFest et Time Attack restent à deux). L'hôte attribue le joueur par la
+  connexion (`InputMsg.pid` réécrit) et envoie à chaque invité son `StartGame.clientPid` et son `ackTick`.
+  Apparition : Igor et Igorette en colonne 5, Sandy et Sandette en 14 ; chacun la moitié des vies ; partage de vies
+  pris au joueur qui en a le plus (`Player.killPlayer`), fin de partie quand l'équipe n'en a plus (sans partage :
+  au premier joueur sans vie, comme l'original). Seconde barre de score sous le document (`GameView.scoreBars`)
+  pour Igorette et Sandette, à la place du second bandeau (noms, ping), sans réduire la vue du jeu ; à deux,
+  le bandeau affiche chez l'hôte les noms des invités et le ping le plus long.
+- **Igorette** : chapeau 7 du SWF (`Data.HEAD_IGORETTE`, cône doré à fleur, jamais utilisé par l'original) sur le
+  corps d'Igor. **Sandette** : chapeau de Sandy et fleur d'Igorette (`HEAD_SANDETTE` = 13, propre au portage) :
+  `PlayerVariants.addFlower` copie la fleur seule de la forme 423 (tracés d'après le premier changement de styles) en
+  forme 9001 et la place dans l'image 10 du clip des chapeaux (429). 12 atlas en plus (6 par personnage), chargés
+  à la demande comme les autres variantes.
 
 ## Restes à faire
 

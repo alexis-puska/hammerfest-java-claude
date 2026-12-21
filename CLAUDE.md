@@ -11,7 +11,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - Sauvegarde locale dans `save.json` (frigo, quêtes, familles débloquées, stats).
 - Simulation dans `core` sans dépendance libGDX, entrées via `InputFrame` (prépare le multi).
 - Contrôles : clavier et manette de jeu (`gdx-controllers`, classe `hammerfest.input.Gamepads`), convertis tous deux en `InputFrame`. Écran Commandes (menu principal) : manette d'Igor / de Sandy, action des 11 boutons réglables (façade, gâchettes, clics des sticks, View ; dont « Relancer le niveau » et « Quitter la partie »), vibrations, zone morte (`save.ControlSettings` dans `save.json`).
-- Multi (phase ultérieure) : hôte autoritaire, KryoNet, ouverture de port UPnP (weupnp).
+- Multi : hôte autoritaire, KryoNet, ouverture de port UPnP (weupnp) ; coop en ligne jusqu'à 4 joueurs (Igor, Sandy, Igorette, Sandette, dans l'ordre d'arrivée), les autres modes à 2.
 - Nom de joueur saisi depuis le menu principal (Profil, stocké dans `save.json` avec un `playerId`), obligatoire pour le multi : affiché dans l'annonce des parties, envoyé à l'hôte qui accepte/refuse la connexion, et nom de l'hôte affiché au joueur qui rejoint.
 
 ## Commandes

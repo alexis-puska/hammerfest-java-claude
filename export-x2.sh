@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exporte à 200 % (FFDec -zoom 2) les images d'anims et des 54 variantes du joueur, depuis les SWF figés déjà
+# Exporte à 200 % (FFDec -zoom 2) les images d'anims et des 66 variantes du joueur, depuis les SWF figés déjà
 # produits par export-frozen.sh et export-variants.sh. Leurs formes sont vectorielles : l'export ×2 a du vrai détail
 # dans la fenêtre ×2. Images dans build/swf-export/anims-x2 et anims-<variante>-x2 (les exports à 100 % restent :
 # ils servent à vérifier les cadres). Compter une à deux heures.

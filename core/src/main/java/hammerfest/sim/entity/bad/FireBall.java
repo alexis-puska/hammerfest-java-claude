@@ -47,7 +47,8 @@ public class FireBall extends Bad {
     public static FireBall attach(Game g, Player p) {
         FireBall f = new FireBall();
         int n = g.countList(PLAYER);
-        double offs = n == 1 ? 0 : -30 + p.pid * 60;
+        // de -30 à +30 px selon le joueur visé (Igor et Sandy de part et d'autre du centre, comme l'original à deux)
+        double offs = n == 1 ? 0 : -30 + 60.0 * Math.min(p.pid, n - 1) / (n - 1);
         f.initBad(g, GAME_WIDTH / 2.0 + offs, GAME_HEIGHT + 10);
         f.hate(p);
         f.blink(BLINK_DURATION);
