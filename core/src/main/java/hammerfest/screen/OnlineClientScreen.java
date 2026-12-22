@@ -61,6 +61,7 @@ public class OnlineClientScreen extends ScreenAdapter {
         view.ping = client::ping;
         this.modeId = start.modeId;
         this.PID = Math.max(1, start.clientPid);
+        view.playerNames = start.playerNames;
         predictor = new hammerfest.sim.MovePredictor(view.sprites());
     }
 
@@ -117,6 +118,12 @@ public class OnlineClientScreen extends ScreenAdapter {
                 // normalement (récapitulatif, objets rangés au frigo) au lieu de revenir au menu sans rien garder
                 if (current != null && current.gameOver && !finished) {
                     finishGame();
+                    return;
+                }
+                if (Tr.t("Connexion perdue").equals(e.text) && client.address() != null) { // coupure : on tente de revenir
+                    finished = true;
+                    client.close();
+                    app.show(new JoinScreen(app, client.address(), client.hostName()));
                     return;
                 }
                 leave((e.name != null ? e.name : Tr.t("L'hôte")) + Tr.t(" a quitté la partie (") + e.text + ")");

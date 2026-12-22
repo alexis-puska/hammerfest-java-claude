@@ -13,12 +13,12 @@ public final class Net {
     /**
      * Version du protocole : deux versions différentes ne peuvent pas jouer ensemble (refus à la connexion). À
      * augmenter à chaque changement des messages, RenderFrame compris (2 : RenderFrame.backEntities, Tuberculoz ; 3 : état de prédiction à 11 valeurs ; 4 : RenderFrame.itemName, PauseMsg ; 5 : PauseMsg.map ; 6 : RenderFrame.teleportersOn ; 7 : RenderFrame.shieldIds, iceIds, ninjaIds ; 8 : RenderFrame.scrollKind,
-     * itemNameAlpha, événements score: et perfect: ; 9 : RenderFrame.stickers, stickerIds, glows ; 10 : RenderFrame.aquaWave, progress ; 11 : coop à 4, StartGame.clientPid de 1 à 3).
+     * itemNameAlpha, événements score: et perfect: ; 9 : RenderFrame.stickers, stickerIds, glows ; 10 : RenderFrame.aquaWave, progress ; 11 : coop à 4, StartGame.clientPid de 1 à 3 ; 12 : StartGame.playerNames, retour d'un invité dans la partie lancée).
      * Volontairement pas une constante de compilation (Integer.valueOf) : javac recopie les constantes dans les
      * classes qui les lisent, et la compilation incrémentale de Gradle avait laissé l'ancienne valeur dans
      * LanDiscovery (annonce « version 1 », liste « version différente » entre deux exe identiques).
      */
-    public static final int PROTOCOL_VERSION = Integer.valueOf(11);
+    public static final int PROTOCOL_VERSION = Integer.valueOf(12);
     /** Délai de réponse de l'hôte à une demande de connexion (ms). */
     public static final long JOIN_TIMEOUT_MS = 30_000;
     /** Tampons KryoNet : un instantané de dessin pèse quelques ko (le défaut, 2 ko, ne suffit pas). */
@@ -46,6 +46,8 @@ public final class Net {
         public int startLevel;
         /** Numéro de joueur attribué au client (0 = hôte). */
         public int clientPid = 1;
+        /** Noms des joueurs, par numéro (hôte en premier), affichés au-dessus des personnages au début de la partie. */
+        public String[] playerNames;
     }
 
     /** Entrées d'un joueur pour un cycle de jeu. */

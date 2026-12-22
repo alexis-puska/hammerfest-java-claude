@@ -27,6 +27,7 @@ Portage hors ligne du jeu Flash « Les cavernes de Hammerfest » (Motion Twin, 2
 - `./gradlew tools:packSprites` : atlas de sprites depuis l'export FFDec de `build/swf-export/` (voir PLAN.md, « Commandes sprites »).
 - `./gradlew tools:compressSprites` : pages d'atlas compressées en DXT5 (`assets/sprites/*.zktx`, générées et non versionnées, lancé automatiquement après `packSprites` et avant `lwjgl3:jar` / `lwjgl3:run`) ; le jeu les lit à la place des PNG (4 fois moins de mémoire graphique), le jar n'embarque qu'elles.
 - `./export-intro.sh` (FFDec, lancé par l'utilisateur) puis `./gradlew tools:packIntro` : introduction (intro.swf puis introDesert.swf) dans `assets/intro/*.json` et l'atlas `assets/sprites/intro.atlas` ; rejouée par `hammerfest.intro.IntroPlayer` (timelines Flash) et `IntroScripts` (ActionScript porté à la main), écran `IntroScreen` (entrée Intro du menu principal).
+- `./gradlew tools:lifeIcons` : icônes de vie de Sandy, Igorette et Sandette (coop en ligne) dans `assets/images/lives/`, depuis l'export FFDec du clip des chapeaux (Igorette et Sandette : `./export-variants.sh igorette sandette`).
 - `./gradlew tools:upscaleGfx` : fonds et dalles agrandis ×2 par IA (waifu2x sur le processeur, jamais sur la carte graphique : plantage de Windows) dans `assets/images/hd/`.
 - JSON : classes de données POJO lues/écrites par Jackson (`hammerfest.json.Jsons`), jamais de JsonValue manuel.
 - Textes du portage : `Tr.t("texte français")` (`hammerfest.ui.Tr`), traductions en/es dans `assets/data/lang/ui.json` (vérifié par `TrTest`).

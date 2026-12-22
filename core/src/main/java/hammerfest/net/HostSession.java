@@ -20,21 +20,28 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  *
  * <p>Un invité par défaut (2 joueurs) ; jusqu'à {@link #MAX_GUESTS} en coop ({@link #setCapacity}). Chaque invité
  * reçoit le numéro de joueur de la première place libre : 1 Sandy, 2 Igorette, 3 Sandette (0 est l'hôte, Igor).</p>
+ *
+ * <p>Partie lancée, un invité parti (connexion perdue ou départ) peut revenir : sa demande, reconnue à l'identifiant de
+ * sa sauvegarde ({@code playerId}), est acceptée d'office sur le même personnage ({@link NetEvent.Type#REJOINED}).</p>
  */
 public final class HostSession implements Closeable {
 
     /** Invités au plus (coop en ligne à 4 joueurs). */
     public static final int MAX_GUESTS = 3;
 
-    /** Invité accepté : connexion, nom, ping (nouveau compteur pour chacun : KryoNet numérote les pings par connexion). */
+    /**
+     * Invité accepté : connexion, nom, identifiant de sa sauvegarde, ping (nouveau compteur pour chacun : KryoNet
+     * numérote les pings par connexion).
+     */
     private static final class Guest {
         final Connection connection;
-        final String name;
+        final String name, playerId;
         final PingMeter ping = new PingMeter();
 
-        Guest(Connection connection, String name) {
+        Guest(Connection connection, String name, String playerId) {
             this.connection = connection;
             this.name = name;
+            this.playerId = playerId;
         }
     }
 
@@ -43,11 +50,14 @@ public final class HostSession implements Closeable {
     private final ConcurrentLinkedQueue<NetEvent> events = new ConcurrentLinkedQueue<>();
     private LanDiscovery.Responder responder;
 
-    /** Demande présentée à l'hôte, demandes en attente. */
+    /** Demande présentée à l'hôte (et identifiant de sa sauvegarde), demandes en attente (connexion, nom, identifiant). */
     private Connection pending;
+    private String pendingId;
     private final Deque<Object[]> waiting = new ArrayDeque<>();
     /** Invités par numéro de joueur (indice 0, l'hôte, toujours vide). */
     private final Guest[] guests = new Guest[MAX_GUESTS + 1];
+    /** Partie lancée : invités partis, par numéro de joueur, qui peuvent revenir sur leur personnage. */
+    private final Guest[] gone = new Guest[MAX_GUESTS + 1];
     private volatile int capacity = 1;
     /** Partie lancée : plus aucune arrivée. */
     private volatile boolean started;
@@ -184,6 +194,7 @@ public final class HostSession implements Closeable {
                 return;
             }
             if (pid > 0) return; // déjà dans la partie
+            if (started && rejoin(c, r)) return;
             if (full()) {
                 refuse(c, started ? Tr.t("Partie déjà lancée") : Tr.t("Partie complète"));
                 return;
@@ -191,13 +202,14 @@ public final class HostSession implements Closeable {
             String name = r.playerName == null || r.playerName.isBlank() ? Tr.t("Joueur") : r.playerName;
             if (pending == null) {
                 pending = c;
+                pendingId = r.playerId;
                 events.add(new NetEvent(NetEvent.Type.JOIN_ASKED, name, null, null));
             } else {
-                waiting.add(new Object[]{c, name});
+                waiting.add(new Object[]{c, name, r.playerId});
             }
         } else if (pid > 0 && o instanceof Net.Leave) {
             String name = guests[pid].name;
-            guests[pid] = null;
+            leave(pid);
             events.add(new NetEvent(NetEvent.Type.DISCONNECTED, name, ((Net.Leave) o).reason, null, pid));
         } else if (pid > 0 && !(o instanceof com.esotericsoftware.kryonet.FrameworkMessage)) {
             if (o instanceof Net.InputMsg) ((Net.InputMsg) o).pid = pid; // l'hôte sait qui joue quoi
@@ -209,7 +221,7 @@ public final class HostSession implements Closeable {
         int pid = pidOf(c);
         if (pid > 0) {
             String name = guests[pid].name;
-            guests[pid] = null;
+            leave(pid);
             events.add(new NetEvent(NetEvent.Type.DISCONNECTED, name, Tr.t("Connexion perdue"), null, pid));
         } else if (c == pending) {
             pending = null;
@@ -219,10 +231,41 @@ public final class HostSession implements Closeable {
         }
     }
 
+    /** L'invité {@code pid} part : partie lancée, il est gardé pour un retour. */
+    private void leave(int pid) {
+        if (started) gone[pid] = guests[pid];
+        guests[pid] = null;
+    }
+
+    /**
+     * Partie lancée : un joueur parti revient (même identifiant de sauvegarde), accepté d'office sur son personnage ;
+     * s'il était encore compté présent (coupure pas encore détectée), l'ancienne connexion est fermée.
+     */
+    private boolean rejoin(Connection c, Net.JoinRequest r) {
+        if (r.playerId == null || r.playerId.isEmpty()) return false;
+        for (int pid = 1; pid < guests.length; pid++) {
+            Guest old = guests[pid] != null ? guests[pid] : gone[pid];
+            if (old == null || !r.playerId.equals(old.playerId)) continue;
+            String name = r.playerName == null || r.playerName.isBlank() ? old.name : r.playerName;
+            guests[pid] = null; // l'ancienne connexion n'est plus celle du joueur (sa fermeture ne compte plus)
+            if (old.connection != c && old.connection.isConnected()) old.connection.close();
+            gone[pid] = null;
+            guests[pid] = new Guest(c, name, r.playerId);
+            Net.JoinResponse ok = new Net.JoinResponse();
+            ok.accepted = true;
+            ok.hostName = hostName;
+            c.sendTCP(ok);
+            events.add(new NetEvent(NetEvent.Type.REJOINED, name, null, null, pid));
+            return true;
+        }
+        return false;
+    }
+
     private void nextRequest() {
         Object[] w = waiting.poll();
         if (w == null) return;
         pending = (Connection) w[0];
+        pendingId = (String) w[2];
         events.add(new NetEvent(NetEvent.Type.JOIN_ASKED, (String) w[1], null, null));
     }
 
@@ -251,7 +294,7 @@ public final class HostSession implements Closeable {
         r.accepted = true;
         r.hostName = hostName;
         pending.sendTCP(r);
-        guests[pid] = new Guest(pending, name);
+        guests[pid] = new Guest(pending, name, pendingId);
         pending = null;
         if (full()) {
             while (!waiting.isEmpty()) refuse((Connection) waiting.poll()[0], Tr.t("Partie complète"));

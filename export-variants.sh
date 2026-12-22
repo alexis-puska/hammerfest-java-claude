@@ -19,5 +19,9 @@ for v in $VARIANTS; do
   echo "=== $v ==="
   $FFDEC -xml2swf build/swf-export/anims-$v.xml build/swf-export/_anims-$v.swf
   $FFDEC -selectid $IDS -format sprite:png -export sprite build/swf-export/anims-$v build/swf-export/_anims-$v.swf > /dev/null
+  # chapeau figé d'Igorette et de Sandette, à 200 % : icônes de vie (./gradlew tools:lifeIcons)
+  case $v in igorette|sandette)
+    $FFDEC -zoom 2 -selectid 429 -format sprite:png -export sprite build/swf-export/hats-$v-x2 build/swf-export/_anims-$v.swf > /dev/null;;
+  esac
 done
 echo "Terminé : lancer ./gradlew tools:packSprites"

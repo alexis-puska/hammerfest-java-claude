@@ -251,6 +251,16 @@ tasks.register('bossBar', JavaExec) {
       rootProject.file('build/check/bossbar-preview.png').absolutePath
 }
 
+// ./gradlew tools:lifeIcons  ->  assets/images/lives/{sandy,igorette,sandette}.png : chapeau de chaque personnage pour
+// les vies de la coop en ligne (clip 429 de l'export FFDec ; Igorette et Sandette : export-variants.sh igorette sandette)
+tasks.register('lifeIcons', JavaExec) {
+  group = 'hammerfest'
+  description = "Écrit les icônes de vie de Sandy, Igorette et Sandette depuis l'export FFDec du clip des chapeaux"
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'hammerfest.tools.LifeIcons'
+  args swfExport.absolutePath, new File(assetsDir, 'images/lives').absolutePath
+}
+
 // ./gradlew tools:tileSkins  ->  assets/images/tiles/tile_NN.png / end_NN.png (1 à 63, habillage n = image n), tirés de
 // l'export FFDec de gfx (clips 573 « skin » et 699 « endTile » du symbole « tile »)
 tasks.register('tileSkins', JavaExec) {

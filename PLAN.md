@@ -349,7 +349,7 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   trou au lancement (`HostSession.beginGame`), plus d'arrivée ensuite (« Partie déjà lancée »). À plus d'un invité,
   seul le Multi coopératif se lance (SoccerFest et Time Attack restent à deux). L'hôte attribue le joueur par la
   connexion (`InputMsg.pid` réécrit) et envoie à chaque invité son `StartGame.clientPid` et son `ackTick`.
-  Apparition : Igor et Igorette en colonne 5, Sandy et Sandette en 14 ; chacun la moitié des vies ; partage de vies
+  Apparition : Igor en colonne 5, Sandy en 14, Igorette en 7 et Sandette en 12 (0.3.1 : plus superposés) ; chacun la moitié des vies ; partage de vies
   pris au joueur qui en a le plus (`Player.killPlayer`), fin de partie quand l'équipe n'en a plus (sans partage :
   au premier joueur sans vie, comme l'original). Seconde barre de score sous le document (`GameView.scoreBars`)
   pour Igorette et Sandette, à la place du second bandeau (noms, ping), sans réduire la vue du jeu ; à deux,
@@ -358,7 +358,20 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   corps d'Igor. **Sandette** : chapeau de Sandy et fleur d'Igorette (`HEAD_SANDETTE` = 13, propre au portage) :
   `PlayerVariants.addFlower` copie la fleur seule de la forme 423 (tracés d'après le premier changement de styles) en
   forme 9001 et la place dans l'image 10 du clip des chapeaux (429). 12 atlas en plus (6 par personnage), chargés
-  à la demande comme les autres variantes.
+  à la demande comme les autres variantes. 0.3.1 : Igorette au corps rose moyen (`PlayerVariants.rosy` : blancs et
+  gris clairs des formes du joueur, hors clip des chapeaux), capuche de Sandette bleu très clair (`lightBlue` :
+  rouges de la forme 426 passés à la teinte 195°, éclaircis) ; teintes choisies après le test en ligne.
+- **Améliorations après le test à 3 (0.3.1)** :
+  - Retour d'un invité parti (coupure ou Échap) dans la partie lancée : l'hôte garde l'identifiant de sa sauvegarde
+    (`HostSession.gone`) et l'accepte d'office sur le même personnage (`NetEvent.REJOINED`, ancienne connexion
+    fermée si la coupure n'était pas encore vue) ; `GameScreen` lui renvoie `StartGame`, remet ses touches et ses
+    ticks à zéro, envoie la grille complète et la pause. Chez l'invité, sur « Connexion perdue », `JoinScreen`
+    retente vers le même hôte toutes les 3 s pendant 1 min.
+  - Vies en ligne : chapeau de chaque personnage (`assets/images/lives`, `tools:lifeIcons` depuis le clip 429 :
+    capuche de Sandy, et clip figé d'Igorette et de Sandette exporté à 200 % par `export-variants.sh`), centré sur
+    le cône d'origine, Igor garde `hammer_interf_life`.
+  - Noms des joueurs (`StartGame.playerNames`, protocole 12) au-dessus des personnages pendant les 8 premières
+    secondes de la partie (cycles de l'hôte), empilés si deux personnages se touchent, puis fondu.
 
 ## Restes à faire
 
