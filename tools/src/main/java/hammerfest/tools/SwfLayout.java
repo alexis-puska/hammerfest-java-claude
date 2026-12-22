@@ -580,6 +580,24 @@ public final class SwfLayout {
     }
 
     /** Clips dont on exporte les images pour le symbole {@code symbol} (lui-même et ses sous-clips "sub"). */
+    /** Formes dessinées par ces clips et leurs sous-clips, à toutes les images, sauf sous les clips {@code skip}. */
+    Set<Integer> shapesUnder(Set<Integer> roots, Set<Integer> skip) {
+        Set<Integer> shapes = new TreeSet<>(), seen = new java.util.HashSet<>();
+        Deque<Integer> todo = new ArrayDeque<>(roots);
+        while (!todo.isEmpty()) {
+            int id = todo.poll();
+            if (skip.contains(id) || !seen.add(id)) continue;
+            for (TreeMap<Integer, Placed> frame : sprites.get(id).frames) {
+                for (Placed p : frame.values()) {
+                    if (skip.contains(p.id)) continue;
+                    if (sprites.containsKey(p.id)) todo.add(p.id);
+                    else shapes.add(p.id);
+                }
+            }
+        }
+        return shapes;
+    }
+
     Set<Integer> clipsOf(String symbol) {
         Set<Integer> out = new TreeSet<>();
         Deque<Integer> todo = new ArrayDeque<>();

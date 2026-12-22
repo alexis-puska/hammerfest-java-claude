@@ -18,6 +18,10 @@ import java.util.List;
 /**
  * Rejoindre une partie : recherche sur le réseau local (« Partie de &lt;nom&gt; ») ou adresse saisie, puis demande
  * de connexion envoyée sous le nom du joueur ; l'hôte accepte ou refuse.
+ *
+ * <p>Après une coupure en partie ({@link #JoinScreen(HammerfestGame, InetAddress, String)}), nouvel essai vers le même
+ * hôte toutes les {@link #RETRY_MS} ms pendant {@link #RETRY_FOR_MS} ms : l'hôte reconnaît le joueur et le remet sur
+ * son personnage.</p>
  */
 public class JoinScreen extends MenuScreen {
 
@@ -28,6 +32,27 @@ public class JoinScreen extends MenuScreen {
     /** Session confiée à l'écran de partie en ligne. */
     private boolean handedOff;
     private boolean searching;
+    /** Reconnexion après une coupure : hôte visé, fin des essais, prochain essai, nombre d'essais. */
+    static final long RETRY_MS = 3000, RETRY_FOR_MS = 60_000;
+    private String retryHost, retryLabel;
+    private long retryEnd, nextRetry;
+    private int tries;
+
+    /** Retour dans la partie après une coupure : essais automatiques vers l'hôte {@code host}. */
+    public JoinScreen(HammerfestGame game, InetAddress host, String hostName) {
+        this(game);
+        retryHost = host.getHostAddress();
+        retryLabel = hostName != null ? hostName : Tr.t("l'hôte");
+        retryEnd = System.currentTimeMillis() + RETRY_FOR_MS;
+        retry();
+    }
+
+    private void retry() {
+        tries++;
+        nextRetry = System.currentTimeMillis() + RETRY_MS;
+        connect(retryHost, retryLabel);
+        status.setText(Tr.t("Connexion perdue : retour dans la partie de ") + retryLabel + Tr.t(" (essai ") + tries + ")…");
+    }
 
     public JoinScreen(HammerfestGame game) {
         super(game);
@@ -96,7 +121,12 @@ public class JoinScreen extends MenuScreen {
                 Gdx.app.postRunnable(() -> status.setText(Tr.t("Demande envoyée à la partie de ") + hostLabel
                         + Tr.t(". En attente de sa réponse (30 s au plus)…")));
             } catch (Exception e) {
-                Gdx.app.postRunnable(() -> error(Tr.t("Impossible de joindre ") + hostLabel + " (" + host + ")."));
+                Gdx.app.postRunnable(() -> {
+                    if (client != c) return; // demande abandonnée entre-temps
+                    client = null; // nouvel essai possible (reconnexion après une coupure)
+                    c.close();
+                    error(Tr.t("Impossible de joindre ") + hostLabel + " (" + host + ").");
+                });
             }
         }, "hammerfest-connect").start();
     }
@@ -108,6 +138,15 @@ public class JoinScreen extends MenuScreen {
 
     @Override
     public void render(float delta) {
+        if (retryHost != null && client == null) { // reconnexion : essai suivant, ou abandon après RETRY_FOR_MS
+            long now = System.currentTimeMillis();
+            if (now >= retryEnd) {
+                error(Tr.t("Impossible de revenir dans la partie de ") + retryLabel + ".");
+                retryHost = null;
+            } else if (now >= nextRetry) {
+                retry();
+            }
+        }
         if (client != null) {
             ClientSession c = client; // la boucle s'arrête si la connexion est abandonnée (refus, délai, départ)
             for (NetEvent e = c.poll(); e != null && client == c; e = c.poll()) {
@@ -119,6 +158,7 @@ public class JoinScreen extends MenuScreen {
                     case REFUSED:
                         error(e.name + Tr.t(" a refusé votre demande") + (e.text != null ? " (" + e.text + ")." : "."));
                         client = null;
+                        retryHost = null; // refus (partie finie, version…) : plus d'essai
                         break;
                     case TIMED_OUT:
                         error(Tr.t("Pas de réponse de l'hôte : demande annulée."));
@@ -147,6 +187,7 @@ public class JoinScreen extends MenuScreen {
 
     @Override
     protected void back() {
+        retryHost = null;
         if (client != null) client.close();
         client = null;
         game.show(new MultiScreen(game));

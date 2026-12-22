@@ -71,7 +71,9 @@ public final class PlayerVariants {
     static final int FLOWER_SHAPE = 9001;
     /** Position de la fleur sur la capuche de Sandy (twips, 20 par pixel) : en haut, vers l'arrière, hors du visage. */
     static final int FLOWER_X = 50, FLOWER_Y = -100;
-    static final String SANDETTE = "sandette";
+    static final String SANDETTE = "sandette", IGORETTE = "igorette";
+    /** Capuche de Sandy (image 10 du clip des chapeaux) : bleu très clair pour Sandette. */
+    static final int SANDY_HOOD = 426;
 
     /** Collier de Poils de Chourou : clip dont le script fait _visible = _parent._parent.fl_chourou. */
     static final int CHOUROU_CLIP = 483;
@@ -97,6 +99,8 @@ public final class PlayerVariants {
             layout.parse(in);
         }
         Set<Integer> ids = layout.clipsOf(SYMBOL);
+        // corps d'Igorette : formes du joueur, sauf celles du clip des chapeaux (cône doré et fleur gardés)
+        Set<Integer> body = layout.shapesUnder(ids, Set.of(HAT_CLIP));
         StringJoiner sel = new StringJoiner(",");
         for (int id : ids) sel.add(String.valueOf(id));
 
@@ -110,7 +114,11 @@ public final class PlayerVariants {
                 if (!name.endsWith(CAROT)) hidden.add(CAROT_CLIP);
                 Path out = dir.resolve("anims-" + name + ".xml");
                 FreezeNested.rewrite(xml, out, frames, hidden);
-                if (name.startsWith(SANDETTE)) addFlower(out);
+                if (name.startsWith(SANDETTE)) {
+                    addFlower(out);
+                    recolor(out, Set.of(SANDY_HOOD), PlayerVariants::lightBlue);
+                }
+                if (name.startsWith(IGORETTE)) recolor(out, body, PlayerVariants::rosy);
                 String swf = "build/swf-export/_anims-" + name + ".swf";
                 System.out.println("java -jar .tools/ffdec/ffdec-cli.jar -xml2swf build/swf-export/anims-" + name + ".xml " + swf
                         + " && java -jar .tools/ffdec/ffdec-cli.jar -selectid " + sel
@@ -177,6 +185,89 @@ public final class PlayerVariants {
             throw new IllegalStateException(file + " : forme " + IGORETTE_HAT + " trouvée " + shapes + " fois, clip " + HAT_CLIP + " " + places + " fois");
         }
         Files.write(file, out, StandardCharsets.UTF_8);
+    }
+
+    private static final java.util.regex.Pattern COLOR = java.util.regex.Pattern.compile(
+            "blue=\"(\\d+)\" green=\"(\\d+)\" red=\"(\\d+)\"");
+
+    /**
+     * Change les couleurs (remplissages, contours, dégradés) des formes {@code shapes} du XML ; {@code map} reçoit et
+     * rend une couleur 0xRRGGBB. Renvoie le nombre de couleurs changées (erreur si aucune forme trouvée).
+     */
+    static int recolor(Path file, Set<Integer> shapes, java.util.function.IntUnaryOperator map) throws Exception {
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        java.util.regex.Pattern start = java.util.regex.Pattern.compile("<item type=\"DefineShape\\d*Tag\" [^>]*shapeId=\"(\\d+)\">");
+        String end = null;
+        int found = 0, changed = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (end == null) {
+                java.util.regex.Matcher m = start.matcher(l.trim());
+                if (m.matches() && shapes.contains(Integer.parseInt(m.group(1)))) {
+                    end = l.substring(0, l.indexOf('<')) + "</item>";
+                    found++;
+                }
+                continue;
+            }
+            if (l.equals(end)) {
+                end = null;
+                continue;
+            }
+            if (!l.contains("<color ")) continue;
+            java.util.regex.Matcher c = COLOR.matcher(l);
+            StringBuilder sb = new StringBuilder();
+            while (c.find()) {
+                int rgb = Integer.parseInt(c.group(3)) << 16 | Integer.parseInt(c.group(2)) << 8 | Integer.parseInt(c.group(1));
+                int to = map.applyAsInt(rgb);
+                if (to != rgb) changed++;
+                c.appendReplacement(sb, "blue=\"" + (to & 0xff) + "\" green=\"" + (to >> 8 & 0xff) + "\" red=\"" + (to >> 16 & 0xff) + "\"");
+            }
+            c.appendTail(sb);
+            lines.set(i, sb.toString());
+        }
+        if (found == 0) throw new IllegalStateException(file + " : aucune des formes " + shapes);
+        Files.write(file, lines, StandardCharsets.UTF_8);
+        return changed;
+    }
+
+    /** Igorette : blancs et gris clairs du corps (couleurs sans teinte) tirés vers le rose. */
+    static int rosy(int rgb) {
+        int r = rgb >> 16 & 0xff, g = rgb >> 8 & 0xff, b = rgb & 0xff;
+        int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        if (max - min > 24 || max < 130) return rgb; // couleurs franches (yeux, joues, écharpe, carotte) et contours gardés
+        return r << 16 | Math.round(g * ROSY_G) << 8 | Math.round(b * ROSY_B);
+    }
+
+    /** Rose moyen (choisi après le test en ligne : le rose pâle se distinguait mal du blanc d'Igor). */
+    static final float ROSY_G = 0.72f, ROSY_B = 0.84f;
+
+    /**
+     * Sandette : rouges et orangés de la capuche (teinte 345° à 25°) passés au bleu très clair (195°), éclaircis
+     * (clarté rapprochée du blanc de {@link #BLUE_LIGHTEN}) : bien distincte de la capuche rouge de Sandy.
+     */
+    static int lightBlue(int rgb) {
+        float[] hsl = hsl(rgb);
+        if (hsl[1] < 0.35f || (hsl[0] > 25 && hsl[0] < 345)) return rgb;
+        return rgbOf(BLUE_HUE, hsl[1], hsl[2] * (1 - BLUE_LIGHTEN) + BLUE_LIGHTEN);
+    }
+
+    static final float BLUE_HUE = 195, BLUE_LIGHTEN = 0.45f;
+
+    static float[] hsl(int rgb) {
+        float r = (rgb >> 16 & 0xff) / 255f, g = (rgb >> 8 & 0xff) / 255f, b = (rgb & 0xff) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), l = (max + min) / 2, d = max - min;
+        if (d == 0) return new float[] {0, 0, l};
+        float s = d / (1 - Math.abs(2 * l - 1));
+        float h = max == r ? 60 * (((g - b) / d) % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        return new float[] {h < 0 ? h + 360 : h, s, l};
+    }
+
+    static int rgbOf(float h, float s, float l) {
+        float c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+        float[] p = h < 60 ? new float[] {c, x, 0} : h < 120 ? new float[] {x, c, 0} : h < 180 ? new float[] {0, c, x}
+                : h < 240 ? new float[] {0, x, c} : h < 300 ? new float[] {x, 0, c} : new float[] {c, 0, x};
+        int r = Math.round((p[0] + m) * 255), g = Math.round((p[1] + m) * 255), b = Math.round((p[2] + m) * 255);
+        return Math.max(0, Math.min(255, r)) << 16 | Math.max(0, Math.min(255, g)) << 8 | Math.max(0, Math.min(255, b));
     }
 
     /** Bits signés nécessaires pour écrire les deux translations d'une matrice SWF. */

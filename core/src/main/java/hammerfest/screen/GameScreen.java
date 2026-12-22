@@ -61,6 +61,10 @@ public class GameScreen extends ScreenAdapter {
     /** Invités partis (leur personnage reste immobile) ; dernier tick de touches reçu de chacun. */
     private final boolean[] remoteGone = new boolean[Game.MAX_PLAYERS];
     private final int[] lastRemoteTick = {-1, -1, -1, -1};
+    /** En ligne : lancement envoyé à chaque invité (renvoyé à celui qui revient), noms des joueurs par numéro. */
+    private Set<String> startOptions;
+    private long startSeed;
+    private String[] playerNames;
 
     public GameScreen(HammerfestGame app, GameModes.Mode mode, Set<String> options) {
         this(app, mode, options, System.nanoTime(), null);
@@ -85,20 +89,32 @@ public class GameScreen extends ScreenAdapter {
         game.start(startLevel(mode, opts, game), players);
         if (host != null) {
             StringJoiner with = new StringJoiner(", ");
-            for (int pid = 1; pid < players; pid++) with.add(host.guestName(pid));
+            playerNames = new String[players];
+            playerNames[0] = app.save.playerName;
+            for (int pid = 1; pid < players; pid++) {
+                playerNames[pid] = host.guestName(pid);
+                with.add(playerNames[pid]);
+            }
             view.onlineWith = with.toString();
             view.ping = host::ping; // le plus long des invités
-            for (int pid = 1; pid < players; pid++) {
-                Net.StartGame start = new Net.StartGame();
-                start.modeId = mode.id;
-                start.options = opts.toArray(new String[0]);
-                start.seed = seed;
-                start.clientPid = pid;
-                host.send(pid, start);
-            }
+            view.playerNames = playerNames;
+            startOptions = opts;
+            startSeed = seed;
+            for (int pid = 1; pid < players; pid++) host.send(pid, startMessage(pid));
         }
         frame = capture(new ArrayList<>());
         view.advance(frame, 0);
+    }
+
+    /** Lancement de la partie pour l'invité {@code pid} (au départ, ou à son retour après une coupure). */
+    private Net.StartGame startMessage(int pid) {
+        Net.StartGame start = new Net.StartGame();
+        start.modeId = mode.id;
+        start.options = startOptions.toArray(new String[0]);
+        start.seed = startSeed;
+        start.clientPid = pid;
+        start.playerNames = playerNames;
+        return start;
     }
 
     /** Réglages propres au mode (Apprentissage, Tubercourse, Time Attack, SoccerFest) et niveau de départ. */
@@ -321,6 +337,18 @@ public class GameScreen extends ScreenAdapter {
                 if (finished) continue; // le joueur distant met en pause, ouvre la carte, ou reprend
                 if (((Net.PauseMsg) e.message).map && view.hasMap()) toggleMap();
                 else togglePause();
+            } else if (e.type == NetEvent.Type.REJOINED) {
+                // retour d'un invité sur son personnage : lancement renvoyé, touches et ticks repartis de zéro,
+                // grille complète au prochain instantané, état de la pause
+                remoteGone[pid] = false;
+                remoteHeld[pid] = 0;
+                remoteLatched[pid] = 0;
+                lastRemoteTick[pid] = -1;
+                if (pid < playerNames.length) playerNames[pid] = e.name;
+                host.send(pid, startMessage(pid));
+                sentGridKey = null;
+                if (view.paused) sendPauseState();
+                view.alert(e.name + Tr.t(" est revenu dans la partie"));
             } else if (e.type == NetEvent.Type.DISCONNECTED && !remoteGone[pid]) {
                 remoteGone[pid] = true; // son personnage reste en jeu, immobile
                 remoteHeld[pid] = 0;

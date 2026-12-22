@@ -72,17 +72,17 @@ class CoopTest {
         assertEquals("Sandette", sandette.name);
         assertEquals(2, sandette.skin);
         assertEquals(Const.HEAD_SANDETTE, sandette.head);
-        assertEquals(igor.x, igorette.x, 1e-6, "Igorette part du point d'Igor");
-        assertEquals(sandy.x, sandette.x, 1e-6, "Sandette part du point de Sandy");
+        assertEquals(igor.x + 2 * Const.CASE_WIDTH, igorette.x, 1e-6, "Igorette part à côté d'Igor, vers le centre");
+        assertEquals(sandy.x - 2 * Const.CASE_WIDTH, sandette.x, 1e-6, "Sandette part à côté de Sandy, vers le centre");
         for (Player p : g.players()) assertEquals(2, p.lives, "même nombre de vies pour chacun");
         // chacun ses commandes
-        double ex = sandette.x;
+        double ex = sandette.x, sx = sandy.x;
         for (int i = 0; i < 20; i++) {
             g.tick(new InputFrame(g.cycle, 0), new InputFrame(g.cycle, 0), new InputFrame(g.cycle, 0),
                     new InputFrame(g.cycle, InputFrame.LEFT));
         }
         assertTrue(sandette.x < ex, "Sandette va à gauche avec ses propres touches");
-        assertEquals(sandy.x, ex, 1e-6, "Sandy immobile");
+        assertEquals(sx, sandy.x, 1e-6, "Sandy immobile");
     }
 
     /** Partage de vies : la vie est prise au joueur qui en a le plus, jusqu'à ce que l'équipe n'en ait plus. */

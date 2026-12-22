@@ -15,7 +15,9 @@ public final class NetEvent {
         /** Connexion perdue ou fermée par l'autre joueur ({@link #text} = raison). */
         DISCONNECTED,
         /** Message de jeu reçu ({@link #message}). */
-        MESSAGE
+        MESSAGE,
+        /** Hôte : un invité parti revient dans la partie lancée, sur le même personnage ({@link #pid}). */
+        REJOINED
     }
 
     public final Type type;

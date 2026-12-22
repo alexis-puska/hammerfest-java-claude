@@ -127,6 +127,64 @@ class LobbyTest {
     }
 
     @Test
+    void guestCanRejoinTheStartedGameOnTheSameCharacter() throws Exception {
+        try (HostSession host = new HostSession("Alexis")) {
+            host.setCapacity(HostSession.MAX_GUESTS);
+            host.start(TCP + 30, UDP + 30, DISC + 30);
+            String[] names = {"Bob", "Carole"};
+            ClientSession[] c = new ClientSession[names.length];
+            for (int i = 0; i < names.length; i++) {
+                c[i] = new ClientSession();
+                c[i].connect(InetAddress.getLoopbackAddress(), TCP + 30, UDP + 30, names[i], "id-" + i);
+                NetEvent ask = await(host::poll, 3000);
+                assertEquals(i + 1, host.accept(ask.name));
+                assertEquals(NetEvent.Type.ACCEPTED, await(c[i]::poll, 3000).type);
+            }
+            assertEquals(3, host.beginGame());
+
+            // Carole (Igorette) perd la connexion, puis revient : acceptée d'office sur le joueur 2
+            c[1].close();
+            NetEvent left = await(host::poll, 3000);
+            assertEquals(NetEvent.Type.DISCONNECTED, left.type);
+            assertEquals(2, left.pid);
+            ClientSession back = new ClientSession();
+            back.connect(InetAddress.getLoopbackAddress(), TCP + 30, UDP + 30, "Carole", "id-1");
+            NetEvent rejoined = await(host::poll, 3000);
+            assertEquals(NetEvent.Type.REJOINED, rejoined.type);
+            assertEquals(2, rejoined.pid, "même personnage");
+            assertEquals("Carole", rejoined.name);
+            assertEquals(NetEvent.Type.ACCEPTED, await(back::poll, 3000).type);
+            assertEquals("Carole", host.guestName(2));
+
+            // ses touches arrivent bien sur le joueur 2
+            Net.InputMsg in = new Net.InputMsg();
+            in.bits = 1;
+            back.send(in);
+            NetEvent msg = await(host::poll, 3000);
+            assertEquals(2, msg.pid);
+
+            // Bob revient sans que l'hôte ait vu la coupure (nouvelle connexion, même sauvegarde) : l'ancienne est remplacée
+            ClientSession bob2 = new ClientSession();
+            bob2.connect(InetAddress.getLoopbackAddress(), TCP + 30, UDP + 30, "Bob", "id-0");
+            NetEvent bob = await(host::poll, 3000);
+            assertEquals(NetEvent.Type.REJOINED, bob.type);
+            assertEquals(1, bob.pid);
+            assertEquals(NetEvent.Type.ACCEPTED, await(bob2::poll, 3000).type);
+            Thread.sleep(300); // fermeture de l'ancienne connexion : pas de départ annoncé
+            NetEvent none = host.poll();
+            assertNull(none, "l'ancienne connexion de Bob ne compte plus : " + none);
+
+            // un autre joueur reste refusé
+            ClientSession other = new ClientSession();
+            other.connect(InetAddress.getLoopbackAddress(), TCP + 30, UDP + 30, "Fred", "id-fred");
+            NetEvent r = await(other::poll, 3000);
+            assertEquals(NetEvent.Type.REFUSED, r.type);
+            assertEquals("Partie déjà lancée", r.text);
+            for (ClientSession s : new ClientSession[]{c[0], back, bob2, other}) s.close();
+        }
+    }
+
+    @Test
     void hostCanRefuse() throws Exception {
         try (HostSession host = new HostSession("Alexis")) {
             host.start(TCP + 10, UDP + 10, DISC + 10);

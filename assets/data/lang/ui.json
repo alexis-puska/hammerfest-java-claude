@@ -238,5 +238,9 @@
   " objets sur ": {"en": " items out of ", "es": " objetos de "},
   "2 joueurs seulement": {"en": "2 players only", "es": "solo 2 jugadores"},
   "Joueur ": {"en": "Player ", "es": "Jugador "},
-  "en attente d'un joueur…": {"en": "waiting for a player…", "es": "esperando a un jugador…"}
+  "en attente d'un joueur…": {"en": "waiting for a player…", "es": "esperando a un jugador…"},
+  " est revenu dans la partie": {"en": " is back in the game", "es": " ha vuelto a la partida"},
+  "Connexion perdue : retour dans la partie de ": {"en": "Connection lost: rejoining the game of ", "es": "Conexión perdida: volviendo a la partida de "},
+  " (essai ": {"en": " (attempt ", "es": " (intento "},
+  "Impossible de revenir dans la partie de ": {"en": "Unable to rejoin the game of ", "es": "No se puede volver a la partida de "}
 }

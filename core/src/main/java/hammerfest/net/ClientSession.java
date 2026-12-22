@@ -52,6 +52,7 @@ public final class ClientSession implements Closeable {
      * @throws IOException hôte injoignable
      */
     public void connect(InetAddress host, int tcpPort, int udpPort, String playerName, String playerId) throws IOException {
+        address = host;
         client.start();
         client.connect(5000, host, tcpPort, udpPort);
         Net.JoinRequest r = new Net.JoinRequest();
@@ -94,6 +95,13 @@ public final class ClientSession implements Closeable {
         }
         return events.poll();
     }
+
+    /** Adresse de l'hôte (pour revenir dans la partie après une coupure), null avant la connexion. */
+    public InetAddress address() {
+        return address;
+    }
+
+    private volatile InetAddress address;
 
     public String hostName() {
         return hostName;

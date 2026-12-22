@@ -3,7 +3,7 @@
 Portage hors ligne du jeu Flash **« Les cavernes de Hammerfest »** (Motion Twin, 2006) en Java 17 avec libGDX :
 Aventure, Apprentissage, Time Attack, SoccerFest et Tubercourse ; frigo, quêtes et statistiques sauvegardés en
 local ; jeu à deux sur le même poste, ou en ligne jusqu'à quatre en multi coopératif (Igor, Sandy, Igorette et
-Sandette) ; clavier et manettes Xbox / PlayStation.
+Sandette ; un joueur coupé revient sur son personnage) ; clavier et manettes Xbox / PlayStation.
 
 Le plan, les choix techniques et l'état du portage sont décrits dans [PLAN.md](PLAN.md).
 

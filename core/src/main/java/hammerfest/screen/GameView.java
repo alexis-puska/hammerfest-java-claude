@@ -1190,6 +1190,35 @@ public final class GameView implements Disposable {
     private float barShown = -1, barFadeFrom;
     private int barFadeCycle = Integer.MIN_VALUE;
 
+    /**
+     * Vies de la coop en ligne : chapeau de Sandy, Igorette et Sandette (tools:lifeIcons, 2 texels par pixel, recadrés)
+     * à la place du cône d'Igor ; null si absents.
+     */
+    private final Texture[] lifeIcons = loadLifeIcons();
+    /** Centre du cône de hammer_interf_life (image 23, repère du clip) et taille maximale d'une icône (px). */
+    private static final float LIFE_CX = 10.9f, LIFE_CY = 7.65f, LIFE_MAX = 26;
+
+    private static Texture[] loadLifeIcons() {
+        String[] names = {"sandy", "igorette", "sandette"};
+        Texture[] t = new Texture[names.length];
+        for (int i = 0; i < names.length; i++) {
+            com.badlogic.gdx.files.FileHandle fh = Gdx.files.internal("images/lives/" + names[i] + ".png");
+            if (!fh.exists()) return null;
+            t[i] = new Texture(fh);
+            t[i].setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        return t;
+    }
+
+    /** Une vie du joueur {@code pid} : chapeau de son personnage, centré sur le cône d'origine (clip posé en x, y). */
+    private void drawLifeIcon(int pid, float x, float y) {
+        Texture t = lifeIcons[pid - 1];
+        float w = t.getWidth() / 2f, h = t.getHeight() / 2f, k = Math.min(1, Math.min(LIFE_MAX / w, LIFE_MAX / h));
+        w *= k;
+        h *= k;
+        batch.draw(t, x + LIFE_CX - w / 2, LevelRenderer.DOC_HEIGHT - (y + LIFE_CY) - h / 2, w, h);
+    }
+
     private static Texture[] loadBossBar() {
         String[] names = {"back", "tube", "red", "front"};
         Texture[] t = new Texture[names.length];
@@ -1276,6 +1305,11 @@ public final class GameView implements Disposable {
     }
     /** Partie en ligne : nom des autres joueurs (affiché à gauche du second bandeau), null hors ligne. */
     public String onlineWith;
+    /** Partie en ligne : nom de chaque joueur par numéro, affiché au-dessus de son personnage au début de la partie. */
+    public String[] playerNames;
+    /** Durée de l'affichage des noms au début de la partie (cycles de jeu), dont une seconde de fondu. */
+    static final int NAMES_CYCLES = Const.SECOND * 8;
+
     /** Partie en ligne : ping en ms (-1 pas encore mesuré ; chez l'hôte, le plus long des invités), affiché dans le second bandeau. */
     public java.util.function.IntSupplier ping;
 
@@ -1290,6 +1324,54 @@ public final class GameView implements Disposable {
      */
     public java.util.List<Integer> debugOrder;
     public boolean debugOrderPossible;
+
+    /**
+     * Partie en ligne : nom de chaque joueur au-dessus de son personnage pendant les {@link #NAMES_CYCLES} premiers
+     * cycles de la partie (cycles de l'hôte : pas aux niveaux suivants ni au retour d'un invité), puis fondu.
+     */
+    private void drawPlayerNames(RenderFrame f) {
+        if (playerNames == null || f.playerIds == null || f.ids == null || f.cycle >= NAMES_CYCLES) return;
+        float alpha = Math.min(1, (NAMES_CYCLES - f.cycle) / (float) Const.SECOND);
+        hammerfest.render.Fonts.setScale(font, NAME_SCALE);
+        float line = font.getCapHeight() + 6;
+        java.util.List<float[]> placed = new java.util.ArrayList<>(); // centre, demi-largeur, haut des noms posés
+        for (int pid = 0; pid < f.playerIds.length && pid < playerNames.length; pid++) {
+            String name = playerNames[pid];
+            if (name == null || name.isEmpty()) continue;
+            for (int i = 0; i < f.ids.length; i++) {
+                if (f.ids[i] != f.playerIds[pid]) continue;
+                float x = viewX(LevelRenderer.X_OFFSET + f.xs[i]);
+                // au-dessus du chapeau ; à l'envers, les pieds sont en haut : juste au-dessus des pieds
+                float top = viewFlipY ? viewY(f.ys[i]) - 4 - line : f.ys[i] - NAME_ABOVE;
+                GlyphLayout l = new GlyphLayout(font, name);
+                // personnages superposés (même point d'apparition) : noms empilés
+                for (boolean moved = true; moved; ) {
+                    moved = false;
+                    for (float[] p : placed) {
+                        if (Math.abs(p[0] - x) < p[1] + l.width / 2 + 4 && Math.abs(p[2] - top) < line - 0.5f) {
+                            top = p[2] - line;
+                            moved = true;
+                        }
+                    }
+                }
+                placed.add(new float[] {x, l.width / 2, top});
+                float tx = x - l.width / 2, ty = LevelRenderer.DOC_HEIGHT - top - 2;
+                font.setColor(0, 0, 0, 0.85f * alpha);
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (dx != 0 || dy != 0) font.draw(batch, name, tx + dx, ty + dy);
+                font.setColor(1, 1, 1, alpha);
+                font.draw(batch, name, tx, ty);
+                break;
+            }
+        }
+        font.setColor(Color.WHITE);
+        hammerfest.render.Fonts.setScale(font, 1f);
+    }
+
+    /** Taille des noms au-dessus des joueurs (police de l'interface). */
+    private static final float NAME_SCALE = 0.8f;
+
+    /** Hauteur du nom au-dessus des pieds du joueur (px). */
+    private static final float NAME_ABOVE = 62;
 
     private void drawDebugOrder(RenderFrame f) {
         if (debugOrder == null || f.ids == null) return;
@@ -1310,6 +1392,7 @@ public final class GameView implements Disposable {
 
     private void drawHud(RenderFrame f) {
         drawDebugOrder(f);
+        drawPlayerNames(f);
         drawBossBar(f);
         drawPopups();
         drawLevelPop(); // DP_INTERF : sous le bandeau (DP_TOP)
@@ -1369,7 +1452,8 @@ public final class GameView implements Disposable {
                 }
             }
         }
-        // vies : chapeaux d'Igor
+        // vies : chapeaux d'Igor ; en ligne, chapeau de chaque personnage (Sandy, Igorette, Sandette)
+        boolean hats = onlineWith != null && lifeIcons != null && !f.soccer;
         if (!f.tutorial) {
             float baseX = frame == 3 ? 8 : 92, baseXRight = frame == 3 ? 386 : 300, baseW = frame == 3 ? 15 : 20;
             for (int pid = first; pid < end; pid++) {
@@ -1382,7 +1466,8 @@ public final class GameView implements Disposable {
                 }
                 int v = Math.max(0, f.lives[pid]);
                 for (int i = 0; i < Math.min(v, MAX_LIVES); i++) {
-                    sprites.draw(batch, "hammer_interf_life", -1, 23, bx + i * w, base - 19, 1, 1, LevelRenderer.DOC_HEIGHT);
+                    if (hats && pid > 0) drawLifeIcon(pid, bx + i * w, base - 19);
+                    else sprites.draw(batch, "hammer_interf_life", -1, 23, bx + i * w, base - 19, 1, 1, LevelRenderer.DOC_HEIGHT);
                 }
                 if (v > MAX_LIVES) {
                     float mx = bx + w * MAX_LIVES - 4 - (right ? w : 0);
@@ -1841,6 +1926,7 @@ public final class GameView implements Disposable {
         tint.dispose();
         torchGlow.dispose();
         if (bossBar != null) for (Texture t : bossBar) t.dispose();
+        if (lifeIcons != null) for (Texture t : lifeIcons) t.dispose();
         font.dispose();
         white.dispose();
     }

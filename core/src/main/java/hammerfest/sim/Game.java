@@ -241,8 +241,8 @@ public class Game {
                 dress(p);
             } else if (fl_multi) {
                 // MultiCoop.initGame : joueurs lâchés du haut de l'écran, colonnes 5 et 14 ; à 3 et 4 joueurs (coop en
-                // ligne), Igorette part avec Igor et Sandette avec Sandy
-                p.initPlayer(this, Entity.xCtr(pid % 2 == 0 ? 5 : 14), Entity.yCtr(-2));
+                // ligne), Igorette à côté d'Igor et Sandette à côté de Sandy, vers le centre (pas superposés)
+                p.initPlayer(this, Entity.xCtr(COOP_COLUMNS[pid]), Entity.yCtr(-2));
                 // MultiCoop.initPlayer : moitié des vies (arrondie au-dessus), la même pour chacun
                 p.lives = (int) Math.ceil(p.lives * 0.5);
                 p.baseColor = COOP_BASE_COLORS[pid];
@@ -260,6 +260,8 @@ public class Game {
 
     /** Nombre maximal de joueurs : 2 sur un même PC, jusqu'à 4 en coop en ligne. */
     public static final int MAX_PLAYERS = 4;
+    /** Colonnes de départ de la coop : Igor, Sandy (MultiCoop.initGame), Igorette et Sandette deux cases vers le centre. */
+    static final int[] COOP_COLUMNS = {5, 14, 7, 12};
     /**
      * Couleurs des points gagnés en coop (Data.BASE_COLORS / DARK_COLORS pour Igor et Sandy) ; Igorette et Sandette
      * ont le contour prune de la fleur d'Igorette.
