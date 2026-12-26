@@ -278,6 +278,7 @@ class SpecialManagerTest {
         GameTest.run(g, Const.SECOND * 41, 0);
         assertEquals(0, p.sticker);
 
+        p.shield(Const.SECOND * 10); // la pluie du nuage le rapetisserait jusqu'à la mort (GuuRainTest)
         pick(g, 100, -1); // poupée Guu : nuage 80 px au-dessus
         assertEquals(hammerfest.sim.entity.Entity.STICK_GUU, p.sticker);
         GameTest.run(g, Const.SECOND * 2, 0);

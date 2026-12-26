@@ -3,3 +3,4 @@
 # Après une modification : ./export-hd.sh puis ./gradlew tools:packSprites -Plibs=<bibliothèque>
 # Ne convient qu'aux clips sans couches animées, découpe ni retrait de lueur (PackSprites le vérifie).
 anims 1676 4   # hammer_supa_item : diamant du niveau parfait, scale(200) (Supa.SupaItem) × fenêtre ×2
+anims 2760 10  # visage animé du fond de la poupée Guu (BG_GUU, hammer_special_bg image 13) : couche à 519 % × fenêtre ×2

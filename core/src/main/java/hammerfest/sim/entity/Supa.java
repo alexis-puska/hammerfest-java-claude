@@ -13,6 +13,12 @@ public abstract class Supa extends Mover {
 
     public double radius;
     public double speed;
+    /**
+     * Clip qui joue sa timeline tout seul en boucle (Flash : clip attaché sans stop(), à 40 images/s) : nuage du
+     * Tournelune, bulle, tonne, météorite de glace. Faux pour le cristal (gotoAndStop) et le ballon (dessin à part).
+     */
+    protected boolean fl_timeline = true;
+    private long timelineAge;
 
     protected Supa(String linkage) {
         super(linkage);
@@ -35,6 +41,12 @@ public abstract class Supa extends Mover {
         init(g);
         moveTo(x, y);
         endUpdate();
+    }
+
+    @Override
+    public void update() {
+        super.update();
+        if (fl_timeline) subFrame = 1 + (int) (clipAge(timelineAge++) % subTotal());
     }
 
     @Override
@@ -77,6 +89,7 @@ public abstract class Supa extends Mover {
 
         public SupaItem() {
             super("hammer_supa_item");
+            fl_timeline = false; // gotoAndStop(supaId + 1)
             radius = 50;
         }
 
@@ -126,6 +139,7 @@ public abstract class Supa extends Mover {
     public static class Ball extends Supa {
         public Ball() {
             super("hammer_supa_ball");
+            fl_timeline = false; // ballon tourné par GameView.drawSupaBall
             fl_gravity = true;
         }
 

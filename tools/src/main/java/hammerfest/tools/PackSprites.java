@@ -66,6 +66,7 @@ public final class PackSprites {
         java.util.Map<Integer, Float> hd = HdSprites.read(name);
         File hdDir = new File(pngDir.getParentFile(), name + "-hd");
         File[] hdDirs = hdDir.listFiles(File::isDirectory);
+        HD_DIRS.clear();
         for (var e : hd.entrySet()) {
             int id = e.getKey();
             SpriteLibrary.Clip c = lib.clips.get(id);
@@ -78,6 +79,7 @@ public final class PackSprites {
                         + " : lancer d'abord ./export-hd.sh");
             }
             c.res = e.getValue();
+            HD_DIRS.put(id, new File(hdDir, dirName(hdDirs, id)));
         }
         int copied = 0;
         // clips faits d'une seule forme (bouton posé avec un mode de fusion : éclair de hammer_fx_death) : dessinés ici
@@ -331,6 +333,9 @@ public final class PackSprites {
     /** Images des clips faits d'une seule forme (Clip.shapeId), dessinées pour l'assemblage en cours. */
     static final java.util.Map<Integer, java.awt.image.BufferedImage> SHAPE_IMAGES = new java.util.HashMap<>();
 
+    /** Dossier des images HD (export-hd.sh) des clips de la table sprites-hd.txt : couches lues à leur résolution. */
+    static final java.util.Map<Integer, File> HD_DIRS = new java.util.HashMap<>();
+
     /**
      * Dessine la forme {@code c.shapeId} de l'XML FFDec {@code xml} par la matrice de son enregistrement, dans le cadre du
      * clip (c.x, c.y, c.w, c.h) à c.texelScale() texels par pixel (ShapeRaster : remplissages unis et dégradés).
@@ -431,7 +436,8 @@ public final class PackSprites {
         for (SpriteLibrary.Placement p : layers) {
             SpriteLibrary.Clip c = lib.clips.get(p.id);
             if (c == null) continue;
-            File dir = new File(pngDir, dirName(dirs, p.id));
+            // couche exportée en HD : ses images HD, à la résolution de Clip.res (texelScale)
+            File dir = HD_DIRS.getOrDefault(p.id, new File(pngDir, dirName(dirs, p.id)));
             boolean[][] best = null;
             int bestCount = 0, maxTotal = 0;
             for (int fr = 1; fr <= c.frames; fr++) {
