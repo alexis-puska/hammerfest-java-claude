@@ -1,6 +1,7 @@
 #!/bin/sh
 # Hammerfest pour Raspberry Pi 4 et 5 (RetroPie, Raspberry Pi OS) : lance le jeu avec le Java fourni dans jre/.
-#   ./hammerfest.sh            plein écran
+#   ./hammerfest.sh            plein écran (fenêtre sans bords de la taille de l'écran : le plein écran
+#                              exclusif reste noir sur Raspberry Pi 4)
 #   ./hammerfest.sh --fenetre  dans une fenêtre (depuis le bureau)
 # Le jeu utilise OpenGL ES (option --gles) : textures ETC2 gardées compressées par la carte graphique.
 # Depuis la console (RetroPie, Recalbox, SSH...) : rejoint le bureau déjà lancé, sinon démarre un affichage X
@@ -88,4 +89,4 @@ for a in "$@"; do
 done
 
 echo "Hammerfest $(cat "$DIR/VERSION" 2>/dev/null) ($ARCH), $(uname -m), $(date)" > "$DIR/hammerfest.log"
-"$JAVA" -Dfile.encoding=UTF-8 -jar "$DIR/Hammerfest.jar" --gles $FULLSCREEN 2>&1 | tee -a "$DIR/hammerfest.log"
+"$JAVA" -Dfile.encoding=UTF-8 -jar "$DIR/Hammerfest.jar" --gles --borderless $FULLSCREEN 2>&1 | tee -a "$DIR/hammerfest.log"

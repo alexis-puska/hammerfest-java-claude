@@ -130,7 +130,7 @@ Les Pi 4 et 5 ne gèrent pas les textures DXT5 du jeu sur ordinateur : `tools:co
 pages d'atlas en ETC2 (format d'OpenGL ES 3, même taille que DXT5) dans `tools/build/etc2/sprites/`, et `piJar` les
 embarque à leur place. Le script produit `dist/Hammerfest-<version>-raspberrypi-arm64.tar.gz` (système 64 bits) et
 `-arm32.tar.gz` (système 32 bits, image RetroPie classique), chacun avec un Java 17 ARM (Temurin, téléchargé une fois
-dans `build/raspberrypi/`) et le lanceur `hammerfest.sh` : OpenGL ES (`--gles`), plein écran (`--fullscreen`), affichage
+dans `build/raspberrypi/`) et le lanceur `hammerfest.sh` : OpenGL ES (`--gles`), plein écran (`--fullscreen`, en fenêtre sans bords de la taille de l'écran par `--borderless`), affichage
 X du bureau rejoint s'il est déjà lancé, sinon démarré par `xinit` depuis la console (RetroPie, Recalbox), journal dans `hammerfest.log`. Chez le testeur :
 `tar xzf <paquet> && ./Hammerfest/hammerfest.sh`. Sous RetroPie, `./Hammerfest/install-retropie.sh` ajoute le jeu au
 menu Ports d'EmulationStation (lancement à la manette, logo et description ; `--desinstaller` pour le retirer).

@@ -94,7 +94,8 @@ FFDec (`.tools/ffdec/ffdec-cli.jar`) ne peut être lancé que par l'utilisateur.
    - `PackSprites` : halo « overlay » de la torche retiré (`OVERLAY_GLOW`), lame de la scie retirée de son clip
      (`CUT_INNER`, dessinée à part en rotation) ;
    - clips très agrandis par le jeu exportés en haute résolution : table `tools/sprites-hd.txt` (« lib id zoom » ;
-     diamant du niveau parfait `hammer_supa_item` = anims 1676 à ×4, scale(200) × fenêtre ×2), `./export-hd.sh`
+     diamant du niveau parfait `hammer_supa_item` = anims 1676 à ×4, scale(200) × fenêtre ×2 ; visage du fond de la poupée Guu
+     = anims 2760 à ×10, couche à 519 % × fenêtre ×2, découpe des couches faite sur les images HD), `./export-hd.sh`
      (FFDec `-zoom`, après `export-frozen.sh`) → `build/swf-export/<lib>-hd` ; `PackSprites` (`HdSprites`) prend
      ces images et écrit `Clip.res` (texels par pixel Flash) dans le JSON, `Sprites` divise les régions par `res`.
      Seulement pour des clips sans couches, découpe ni lueur ;
@@ -305,7 +306,8 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   flèche « niveau suivant » (`Game.exitArrow`), flèche d'entrée (5 rebonds), pointeur du tutoriel, messages « Clé
   requise » / « Utilise », clips collés aux entités (`Entity.stick` : position élastique calculée par la
   simulation, `RenderFrame.stickers`) : malédictions du joueur (clip « curse » à 70 %, `Player.curse`, objets 22, 88,
-  90, 91, 95, 114), nuage de la poupée Guu, provocation de l'ananas ; lueur du bonbon fantôme (objet 86,
+  90, 91, 95, 114), nuage de la poupée Guu (sa pluie : entités `RainDrop`, portage de Particle PARTICLE_RAIN, dessinées
+  avec les ennemis ; chaque goutte reçue sans bouclier rapetisse le joueur de 1 %, mort à 60 %), provocation de l'ananas ; lueur du bonbon fantôme (objet 86,
   `Entity.glow`, `RenderFrame.glows` : silhouette teintée décalée d'1 px dans 4 directions, `GameView.drawGlow`) ; nuages du talisman scorpide ; points gagnés (clip popScore : couleur
   et contour du joueur), nom de l'objet ramassé qui s'efface (≈ 300 cycles), « PARFAIT » et « VITE ! » (glissière,
   maintien de timer / 0,8 images à 40 images/s, `GameView.slideFrame`) ; tremblement figé en pause.
@@ -386,7 +388,8 @@ sont chargés (`assets/intro/*.json`, atlas `intro` en DXT5 par `Sprites.loadAtl
   ARM, `hammerfest.sh` (fichiers de `lwjgl3/raspberrypi/`) qui vérifie que le Java correspond au système
   (`getconf LONG_BIT`), rejoint l'affichage X déjà lancé (bureau, X11 ou Xwayland, détecté par `/tmp/.X<n>-lock`
   d'un processus vivant, 0.2.17) sinon démarre X par `xinit` sur le premier numéro libre (sinon indique
-  `sudo apt install xserver-xorg xinit`), lance `--gles --fullscreen` (`--fenetre` pour le bureau) et écrit
+  `sudo apt install xserver-xorg xinit`), lance `--gles --borderless --fullscreen` (`--fenetre` pour le bureau ; `--borderless` : plein écran en fenêtre
+  sans bords de la taille de l'écran, le plein écran exclusif restant noir sur Pi 4, 0.3.2) et écrit
   `hammerfest.log`. OpenGL ES : réglage `GLEmulation.ANGLE_GLES20` de libGDX, contexte EGL de Mesa ; jar Pi
   seulement (configuration `piOnly` de `lwjgl3/build.gradle`) : `lwjgl-opengles` + natives ARM, `lwjgl-egl` (sans
   lui GLES passe par la classe GL d'OpenGL bureau et plante), `Lwjgl3GLES20` de `gdx-lwjgl3-angle` sans son

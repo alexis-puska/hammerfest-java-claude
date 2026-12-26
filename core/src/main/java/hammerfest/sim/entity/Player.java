@@ -765,8 +765,11 @@ public class Player extends Physics {
     @Override
     public void update() {
         update(game.inputFor(pid));
-        if (specialMan.active(100)) { // poupée Guu : pluie du nuage, le joueur reprend sa taille ; trop petit, il meurt
-            game.particles(PARTICLE_RAIN, x + game.visualRandom(20) * (game.visualRandom(2) * 2 - 1), y - 60 - game.visualRandom(5), 1, 2);
+        // poupée Guu : pluie du nuage (chaque goutte reçue rapetisse de 1 %), le joueur reprend sa taille ; trop petit,
+        // il meurt
+        if (specialMan.active(100)) {
+            RainDrop.spawn(game, x + game.visualRandom(20) * (game.visualRandom(2) * 2 - 1), y - 60 - game.visualRandom(5),
+                    game.visualRandom(2) + 1);
             scale(Math.min(100, (scaleFactor + 0.002 * game.tmod) * 100));
             if (scaleFactor <= 0.60) {
                 killHit(Double.NaN);

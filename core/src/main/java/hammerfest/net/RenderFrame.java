@@ -250,7 +250,13 @@ public class RenderFrame {
         for (int type : new int[]{Const.ITEM, Const.SHOOT, Const.BAD, Const.BOMB, Const.SUPA}) {
             if (type == Const.BOMB) bombLayer = order.size();
             for (Entity e : g.getList(type)) if (e instanceof Animator) order.add((Animator) e);
-            if (type == Const.BAD) order.addAll(bosses);
+            if (type == Const.BAD) {
+                order.addAll(bosses);
+                // gouttes de pluie de la poupée Guu (Particle, DP_BADS), attachées après les ennemis
+                for (Entity e : g.getList(Const.FX)) {
+                    if (e instanceof hammerfest.sim.entity.RainDrop) order.add((Animator) e);
+                }
+            }
         }
         List<Animator> shown = new ArrayList<>();
         for (int k = 0; k < order.size(); k++) {
@@ -322,7 +328,7 @@ public class RenderFrame {
                 f.glows[i] = a.glow;
             }
             f.xscales[i] = (float) (a.xscale / 100.0);
-            f.scales[i] = (float) a.scaleFactor;
+            f.scales[i] = (float) a.renderYScale();
             if (a instanceof Player && ((Player) a).fl_portalSuck) f.scales[i] = (float) (Math.abs(a.xscale) / 100.0); // aspiré
             f.rotations[i] = (float) a.rotation;
             f.alphas[i] = (float) (Math.max(a.minAlpha, a.alpha) / 100.0);

@@ -112,6 +112,11 @@ public abstract class Animator extends Trigger {
         return scaleFactor;
     }
 
+    /** Échelle verticale dessinée (RenderFrame.scales) : celle de l'entité, sauf _yscale propre (goutte de pluie). */
+    public double renderYScale() {
+        return scaleFactor;
+    }
+
     /** _rotation de l'entité (degrés). */
     protected double shownRotation() {
         return rotation;

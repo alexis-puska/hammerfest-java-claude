@@ -14,8 +14,10 @@ import java.time.LocalDateTime;
  * l'éventuel journal d'erreur sont écrits à côté du jar ; lancé par Gradle ({@code lwjgl3:run}), dans le
  * dossier de travail ({@code assets/}).
  * <p>Options : {@code --gles} ouvre OpenGL ES au lieu d'OpenGL (Raspberry Pi : textures ETC2 gérées par la carte),
- * {@code --fullscreen} lance en plein écran (borne d'arcade). Le script {@code hammerfest.sh} du paquet Raspberry Pi
- * passe les deux.</p>
+ * {@code --fullscreen} lance en plein écran (borne d'arcade), {@code --borderless} fait de tout plein écran (lancement,
+ * F11, Options) une fenêtre sans bords de la taille de l'écran au lieu du plein écran exclusif (Raspberry Pi : écran
+ * noir en plein écran exclusif sous X). Le script {@code hammerfest.sh} du paquet Raspberry Pi passe {@code --gles
+ * --borderless}, et {@code --fullscreen} sauf avec {@code --fenetre}.</p>
  */
 public class Lwjgl3Launcher {
 
@@ -23,6 +25,7 @@ public class Lwjgl3Launcher {
         java.util.List<String> options = java.util.Arrays.asList(args);
         boolean gles = options.contains("--gles");
         boolean fullscreen = options.contains("--fullscreen");
+        boolean borderless = options.contains("--borderless");
         File dir = jarDirectory();
         if (dir != null) System.setProperty(HammerfestGame.SAVE_DIR_PROPERTY, dir.getAbsolutePath());
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> logCrash(dir, e));
@@ -39,7 +42,14 @@ public class Lwjgl3Launcher {
             }
             float scale = windowScale();
             config.setWindowedMode(Math.round(GAME_WIDTH * scale), Math.round(GAME_HEIGHT * scale));
-            if (fullscreen) config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
+            int[] screen = fullscreen && borderless ? Lwjgl3WindowControl.screenBounds(0) : null;
+            if (screen != null) { // fenêtre sans bords qui couvre l'écran principal
+                config.setDecorated(false);
+                config.setWindowedMode(screen[2], screen[3]);
+                config.setWindowPosition(screen[0], screen[1]);
+            } else if (fullscreen) {
+                config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
+            }
             config.setResizable(true);
             // tampon de stencil (8 bits) : masques des clips de l'introduction (IntroScreen)
             config.setBackBufferConfig(8, 8, 8, 8, 16, 8, 0);
@@ -53,7 +63,8 @@ public class Lwjgl3Launcher {
                     "icons/igor-128.png", "icons/igor-64.png", "icons/igor-32.png", "icons/igor-16.png");
             // touches désignées par leur lettre (A de Sandy…) : disposition du clavier lue par GLFW (AZERTY, QWERTZ…)
             hammerfest.input.Keyboard.layout = new Lwjgl3KeyboardLayout();
-            new Lwjgl3Application(new HammerfestGame(new UpnpPortService(), new Lwjgl3WindowControl()), config);
+            Lwjgl3WindowControl window = new Lwjgl3WindowControl(borderless, screen != null);
+            new Lwjgl3Application(new HammerfestGame(new UpnpPortService(), window), config);
         } catch (Throwable e) {
             logCrash(dir, e);
             throw e;
